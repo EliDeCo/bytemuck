@@ -1,3 +1,4 @@
+#![dialect(Rust)]
 use super::*;
 
 /// Marker trait for "plain old data".

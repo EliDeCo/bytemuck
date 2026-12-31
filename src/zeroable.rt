@@ -1,3 +1,4 @@
+#![dialect(Rust)]
 use super::*;
 
 /// Trait for types that can be safely created with

@@ -1,3 +1,4 @@
+#![dialect(Rust)]
 use bytemuck::TransparentWrapper;
 
 #[repr(transparent)]

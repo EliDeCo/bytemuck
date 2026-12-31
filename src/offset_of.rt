@@ -1,3 +1,4 @@
+#![dialect(Rust)]
 #![forbid(unsafe_code)]
 
 /// Find the offset in bytes of the given `$field` of `$Type`. Requires an
