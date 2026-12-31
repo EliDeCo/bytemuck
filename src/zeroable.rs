@@ -59,16 +59,8 @@ unsafe impl<T: Zeroable> Zeroable for core::cmp::Reverse<T> {}
 #[cfg(feature = "pod_saturating")]
 unsafe impl<T: Zeroable> Zeroable for core::num::Saturating<T> {}
 
-// Note: we can't implement this for all `T: ?Sized` types because it would
-// create NULL pointers for vtables.
-// Maybe one day this could be changed to be implemented for
-// `T: ?Sized where <T as core::ptr::Pointee>::Metadata: Zeroable`.
 unsafe impl<T> Zeroable for *mut T {}
 unsafe impl<T> Zeroable for *const T {}
-unsafe impl<T> Zeroable for *mut [T] {}
-unsafe impl<T> Zeroable for *const [T] {}
-unsafe impl Zeroable for *mut str {}
-unsafe impl Zeroable for *const str {}
 
 unsafe impl<T: ?Sized> Zeroable for PhantomData<T> {}
 unsafe impl Zeroable for PhantomPinned {}
@@ -175,102 +167,9 @@ impl_unsafe_marker_for_array!(
   512, 1024, 2048, 4096
 );
 
-impl_unsafe_marker_for_simd!(
-  #[cfg(all(target_arch = "wasm32", feature = "wasm_simd"))]
-  unsafe impl Zeroable for wasm32::{v128}
-);
-
-impl_unsafe_marker_for_simd!(
-  #[cfg(all(target_arch = "aarch64", feature = "aarch64_simd"))]
-  unsafe impl Zeroable for aarch64::{
-    float32x2_t, float32x2x2_t, float32x2x3_t, float32x2x4_t, float32x4_t,
-    float32x4x2_t, float32x4x3_t, float32x4x4_t, float64x1_t, float64x1x2_t,
-    float64x1x3_t, float64x1x4_t, float64x2_t, float64x2x2_t, float64x2x3_t,
-    float64x2x4_t, int16x4_t, int16x4x2_t, int16x4x3_t, int16x4x4_t, int16x8_t,
-    int16x8x2_t, int16x8x3_t, int16x8x4_t, int32x2_t, int32x2x2_t, int32x2x3_t,
-    int32x2x4_t, int32x4_t, int32x4x2_t, int32x4x3_t, int32x4x4_t, int64x1_t,
-    int64x1x2_t, int64x1x3_t, int64x1x4_t, int64x2_t, int64x2x2_t, int64x2x3_t,
-    int64x2x4_t, int8x16_t, int8x16x2_t, int8x16x3_t, int8x16x4_t, int8x8_t,
-    int8x8x2_t, int8x8x3_t, int8x8x4_t, poly16x4_t, poly16x4x2_t, poly16x4x3_t,
-    poly16x4x4_t, poly16x8_t, poly16x8x2_t, poly16x8x3_t, poly16x8x4_t,
-    poly64x1_t, poly64x1x2_t, poly64x1x3_t, poly64x1x4_t, poly64x2_t,
-    poly64x2x2_t, poly64x2x3_t, poly64x2x4_t, poly8x16_t, poly8x16x2_t,
-    poly8x16x3_t, poly8x16x4_t, poly8x8_t, poly8x8x2_t, poly8x8x3_t, poly8x8x4_t,
-    uint16x4_t, uint16x4x2_t, uint16x4x3_t, uint16x4x4_t, uint16x8_t,
-    uint16x8x2_t, uint16x8x3_t, uint16x8x4_t, uint32x2_t, uint32x2x2_t,
-    uint32x2x3_t, uint32x2x4_t, uint32x4_t, uint32x4x2_t, uint32x4x3_t,
-    uint32x4x4_t, uint64x1_t, uint64x1x2_t, uint64x1x3_t, uint64x1x4_t,
-    uint64x2_t, uint64x2x2_t, uint64x2x3_t, uint64x2x4_t, uint8x16_t,
-    uint8x16x2_t, uint8x16x3_t, uint8x16x4_t, uint8x8_t, uint8x8x2_t,
-    uint8x8x3_t, uint8x8x4_t,
-  }
-);
-
-impl_unsafe_marker_for_simd!(
-  #[cfg(target_arch = "x86")]
-  unsafe impl Zeroable for x86::{
-    __m128i, __m128, __m128d,
-    __m256i, __m256, __m256d,
-  }
-);
-
-impl_unsafe_marker_for_simd!(
-  #[cfg(target_arch = "x86_64")]
-    unsafe impl Zeroable for x86_64::{
-        __m128i, __m128, __m128d,
-        __m256i, __m256, __m256d,
-    }
-);
-
-#[rustversion::before(2026-01-27)] // See https://github.com/Lokathor/bytemuck/issues/343
-#[cfg(feature = "nightly_portable_simd")]
-#[cfg_attr(
-  feature = "nightly_docs",
-  doc(cfg(feature = "nightly_portable_simd"))
-)]
 unsafe impl<T, const N: usize> Zeroable for core::simd::Simd<T, N>
 where
   T: core::simd::SimdElement + Zeroable,
   core::simd::LaneCount<N>: core::simd::SupportedLaneCount,
 {
 }
-
-#[rustversion::since(2026-01-27)] // See https://github.com/Lokathor/bytemuck/issues/343
-#[cfg(feature = "nightly_portable_simd")]
-#[cfg_attr(
-  feature = "nightly_docs",
-  doc(cfg(feature = "nightly_portable_simd"))
-)]
-unsafe impl<T, const N: usize> Zeroable for core::simd::Simd<T, N>
-where
-  T: core::simd::SimdElement + Zeroable,
-{
-}
-
-impl_unsafe_marker_for_simd!(
-  #[cfg(all(target_arch = "x86", feature = "avx512_simd"))]
-  unsafe impl Zeroable for x86::{
-    __m512, __m512d, __m512i
-  }
-);
-
-impl_unsafe_marker_for_simd!(
-  #[cfg(all(target_arch = "x86_64", feature = "avx512_simd"))]
-  unsafe impl Zeroable for x86_64::{
-    __m512, __m512d, __m512i
-  }
-);
-
-impl_unsafe_marker_for_simd!(
-  #[cfg(all(target_arch = "x86",  feature = "avx512_simd"))]
-  unsafe impl Zeroable for x86::{
-    __m128bh, __m256bh, __m512bh
-  }
-);
-
-impl_unsafe_marker_for_simd!(
-  #[cfg(all(target_arch = "x86_64", feature = "avx512_simd"))]
-  unsafe impl Zeroable for x86_64::{
-    __m128bh, __m256bh, __m512bh
-  }
-);

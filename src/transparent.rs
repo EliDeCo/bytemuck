@@ -25,9 +25,7 @@ use super::*;
 ///    [ABI compatibility](https://doc.rust-lang.org/core/primitive.fn.html#abi-compatibility).
 ///
 /// 2. Any fields *other* than the `Inner` field must be trivially constructable
-///    ZSTs, for example `PhantomData`, `PhantomPinned`, etc. (When deriving
-///    `TransparentWrapper` on a type with ZST fields, the ZST fields must be
-///    [`Zeroable`]).
+///    ZSTs, for example `PhantomData`, `PhantomPinned`, etc.
 ///
 /// 3. The `Wrapper` may not impose additional alignment requirements over
 ///    `Inner`.
@@ -71,59 +69,27 @@ use super::*;
 ///
 /// # let _ = (inner_ref, inner_mut); // silence warnings
 /// ```
-///
-/// ## Use with dynamically sized types
-///
-/// ```
-/// use bytemuck::TransparentWrapper;
-///
-/// #[repr(transparent)]
-/// struct Slice<T>([T]);
-///
-/// unsafe impl<T> TransparentWrapper<[T]> for Slice<T> {}
-///
-/// let s = Slice::wrap_ref(&[1u32, 2, 3]);
-/// assert_eq!(&s.0, &[1, 2, 3]);
-///
-/// let mut buf = [1, 2, 3u8];
-/// let sm = Slice::wrap_mut(&mut buf);
-/// ```
-///
-/// ## Deriving
-///
-/// When deriving, the non-wrapped fields must uphold all the normal
-/// requirements, and must also be `Zeroable`.
-#[cfg_attr(feature = "derive", doc = "```")]
-#[cfg_attr(
-  not(feature = "derive"),
-  doc = "```ignore
-// This example requires the `derive` feature."
-)]
-/// use bytemuck::TransparentWrapper;
-/// use std::marker::PhantomData;
-///
-/// #[derive(TransparentWrapper)]
-/// #[repr(transparent)]
-/// #[transparent(usize)]
-/// struct Wrapper<T: ?Sized>(usize, PhantomData<T>); // PhantomData<T> implements Zeroable for all T
-/// ```
-///
-/// Here, an error will occur, because `MyZst` does not implement `Zeroable`.
-#[cfg_attr(feature = "derive", doc = "```compile_fail")]
-#[cfg_attr(
-  not(feature = "derive"),
-  doc = "```ignore
-// This example requires the `derive` feature."
-)]
-/// use bytemuck::TransparentWrapper;
-/// struct MyZst;
-///
-/// #[derive(TransparentWrapper)]
-/// #[repr(transparent)]
-/// #[transparent(usize)]
-/// struct Wrapper(usize, MyZst); // MyZst does not implement Zeroable
-/// ```
-pub unsafe trait TransparentWrapper<Inner: ?Sized> {
+// Note: disabled until Rattle supports `?Sized` wrappers.
+// /// ## Use with dynamically sized types
+// ///
+// /// ```
+// /// use bytemuck::TransparentWrapper;
+// ///
+// /// #[repr(transparent)]
+// /// struct Slice<T>([T]);
+// ///
+// /// unsafe impl<T> TransparentWrapper<[T]> for Slice<T> {}
+// ///
+// /// let s = Slice::wrap_ref(&[1u32, 2, 3]);
+// /// assert_eq!(&s.0, &[1, 2, 3]);
+// ///
+// /// let mut buf = [1, 2, 3u8];
+// /// let sm = Slice::wrap_mut(&mut buf);
+// /// ```
+// ///
+// Note: Rattle does not support `?Sized` here yet. The original declaration was
+// `pub unsafe trait TransparentWrapper<Inner: ?Sized> {`
+pub unsafe trait TransparentWrapper<Inner>: Sized {
   /// Convert the inner type into the wrapper type.
   #[inline]
   fn wrap(s: Inner) -> Self

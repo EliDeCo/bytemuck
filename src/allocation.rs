@@ -21,7 +21,7 @@ use alloc::{
   vec::Vec,
 };
 use core::{
-  mem::{size_of_val, ManuallyDrop},
+  mem::ManuallyDrop,
   ops::{Deref, DerefMut},
 };
 
@@ -206,7 +206,7 @@ pub fn try_cast_slice_box<A: NoUninit, B: AnyBitPattern>(
   if align_of::<A>() != align_of::<B>() {
     Err((PodCastError::AlignmentMismatch, input))
   } else if size_of::<A>() != size_of::<B>() {
-    let input_bytes = size_of_val::<[A]>(&*input);
+    let input_bytes = input.len() * size_of::<A>();
     if (size_of::<B>() == 0 && input_bytes != 0)
       || (size_of::<B>() != 0 && input_bytes % size_of::<B>() != 0)
     {
@@ -260,7 +260,7 @@ pub fn try_cast_vec<A: NoUninit, B: AnyBitPattern>(
   if align_of::<A>() != align_of::<B>() {
     Err((PodCastError::AlignmentMismatch, input))
   } else if size_of::<A>() != size_of::<B>() {
-    let input_size = size_of_val::<[A]>(&*input);
+    let input_size = input.len() * size_of::<A>();
     let input_capacity = input.capacity() * size_of::<A>();
     if (size_of::<B>() == 0 && input_capacity != 0)
       || (size_of::<B>() != 0
@@ -334,7 +334,7 @@ pub fn try_cast_vec<A: NoUninit, B: AnyBitPattern>(
 pub fn pod_collect_to_vec<A: NoUninit, B: NoUninit + AnyBitPattern>(
   src: &[A],
 ) -> Vec<B> {
-  let src_size = core::mem::size_of_val(src);
+  let src_size = src.len() * size_of::<A>();
   // Note(Lokathor): dst_count is rounded up so that the dest will always be at
   // least as many bytes as the src.
   let dst_count = src_size / size_of::<B>()
@@ -459,7 +459,7 @@ pub fn try_cast_slice_rc<
   if align_of::<A>() != align_of::<B>() {
     Err((PodCastError::AlignmentMismatch, input))
   } else if size_of::<A>() != size_of::<B>() {
-    let input_bytes = size_of_val::<[A]>(&*input);
+    let input_bytes = input.len() * size_of::<A>();
     if (size_of::<B>() == 0 && input_bytes != 0)
       || (size_of::<B>() != 0 && input_bytes % size_of::<B>() != 0)
     {
@@ -527,7 +527,7 @@ pub fn try_cast_slice_arc<
   if align_of::<A>() != align_of::<B>() {
     Err((PodCastError::AlignmentMismatch, input))
   } else if size_of::<A>() != size_of::<B>() {
-    let input_bytes = size_of_val::<[A]>(&*input);
+    let input_bytes = input.len() * size_of::<A>();
     if (size_of::<B>() == 0 && input_bytes != 0)
       || (size_of::<B>() != 0 && input_bytes % size_of::<B>() != 0)
     {
@@ -559,9 +559,7 @@ pub fn try_cast_slice_arc<
 }
 
 /// An extension trait for `TransparentWrapper` and alloc types.
-pub trait TransparentWrapperAlloc<Inner: ?Sized>:
-  TransparentWrapper<Inner>
-{
+pub trait TransparentWrapperAlloc<Inner>: TransparentWrapper<Inner> {
   /// Convert a vec of the inner type into a vec of the wrapper type.
   fn wrap_vec(s: Vec<Inner>) -> Vec<Self>
   where
@@ -769,10 +767,7 @@ pub trait TransparentWrapperAlloc<Inner: ?Sized>:
   }
 }
 
-impl<I: ?Sized, T: ?Sized + TransparentWrapper<I>> TransparentWrapperAlloc<I>
-  for T
-{
-}
+impl<I, T: TransparentWrapper<I>> TransparentWrapperAlloc<I> for T {}
 
 /// As `Box<[u8]>`, but remembers the original alignment.
 pub struct BoxBytes {

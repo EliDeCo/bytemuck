@@ -353,7 +353,7 @@ pub(crate) unsafe fn try_cast_mut<A: Copy, B: Copy>(
 pub(crate) unsafe fn try_cast_slice<A: Copy, B: Copy>(
   a: &[A],
 ) -> Result<&[B], PodCastError> {
-  let input_bytes = core::mem::size_of_val::<[A]>(a);
+  let input_bytes = a.len() * size_of::<A>();
   // Note(Lokathor): everything with `align_of` and `size_of` will optimize away
   // after monomorphization.
   if align_of::<B>() > align_of::<A>()
@@ -381,7 +381,7 @@ pub(crate) unsafe fn try_cast_slice<A: Copy, B: Copy>(
 pub(crate) unsafe fn try_cast_slice_mut<A: Copy, B: Copy>(
   a: &mut [A],
 ) -> Result<&mut [B], PodCastError> {
-  let input_bytes = core::mem::size_of_val::<[A]>(a);
+  let input_bytes = a.len() * size_of::<A>();
   // Note(Lokathor): everything with `align_of` and `size_of` will optimize away
   // after monomorphization.
   if align_of::<B>() > align_of::<A>()

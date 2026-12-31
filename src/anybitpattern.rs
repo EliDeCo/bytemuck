@@ -16,14 +16,8 @@ use crate::{Pod, Zeroable};
 /// AnyBitPattern` is also [`Zeroable`], but any `T: Zeroable` is not
 /// necessarily [`AnyBitPattern`]
 ///
-/// # Derive
-///
-/// A `#[derive(AnyBitPattern)]` macro is provided under the `derive` feature
-/// flag which will automatically validate the requirements of this trait and
-/// implement the trait for you for both structs and enums. This is the
-/// recommended method for implementing the trait, however it's also possible to
-/// do manually. If you implement it manually, you *must* carefully follow the
-/// below safety rules.
+/// If you implement this trait for your own type, you *must* carefully follow
+/// the safety rules below.
 ///
 /// * *NOTE: even `C-style`, fieldless enums are intentionally **excluded** from
 ///   this trait, since it is **unsound** for an enum to have a discriminant

@@ -1,0 +1,16 @@
+[seed]
+name = "bytemuck"
+version = "1.25.2"
+edition = "2026"
+crate_edition = "2018"
+kind = "lib"
+description = "A crate for mucking around with piles of bytes."
+license = "Zlib OR Apache-2.0 OR MIT"
+repository = "https://github.com/EliDeCo/bytemuck"
+keywords = ["transmute", "bytes", "casting"]
+
+[toolchain]
+rattle = "0.1.0"
+require_proved = true
+
+[dependencies]

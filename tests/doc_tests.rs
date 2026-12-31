@@ -6,20 +6,21 @@
 //! we should try to catch the cases where the primary tests are doctests.
 use bytemuck::*;
 
-// Miri doesn't run on doctests, so... copypaste to the rescue.
-#[test]
-fn test_transparent_slice() {
-  #[repr(transparent)]
-  struct Slice<T>([T]);
-
-  unsafe impl<T> TransparentWrapper<[T]> for Slice<T> {}
-
-  let s = Slice::wrap_ref(&[1u32, 2, 3]);
-  assert_eq!(&s.0, &[1, 2, 3]);
-
-  let mut buf = [1, 2, 3u8];
-  let _sm = Slice::wrap_mut(&mut buf);
-}
+// Note: disabled until Rattle supports `?Sized` wrappers.
+// // Miri doesn't run on doctests, so... copypaste to the rescue.
+// #[test]
+// fn test_transparent_slice() {
+//   #[repr(transparent)]
+//   struct Slice<T>([T]);
+//
+//   unsafe impl<T> TransparentWrapper<[T]> for Slice<T> {}
+//
+//   let s = Slice::wrap_ref(&[1u32, 2, 3]);
+//   assert_eq!(&s.0, &[1, 2, 3]);
+//
+//   let mut buf = [1, 2, 3u8];
+//   let _sm = Slice::wrap_mut(&mut buf);
+// }
 
 #[test]
 fn test_transparent_basic() {

@@ -1,10 +1,12 @@
-* **[Latest Docs.rs Here](https://docs.rs/bytemuck/)**
-
-[![License:Zlib](https://img.shields.io/badge/License-Zlib-brightgreen.svg)](https://opensource.org/licenses/Zlib)
-![Minimum Rust Version](https://img.shields.io/badge/Min%20Rust-1.34-green.svg)
-[![crates.io](https://img.shields.io/crates/v/bytemuck.svg)](https://crates.io/crates/bytemuck)
+[![License: Zlib](https://img.shields.io/badge/License-Zlib-brightgreen.svg)](LICENSE-ZLIB)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-brightgreen.svg)](LICENSE-APACHE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-brightgreen.svg)](LICENSE-MIT)
 
 # bytemuck
+
+> **Note:** This is a modified version of [Lokathor's `bytemuck`](https://github.com/Lokathor/bytemuck),
+> being ported from Rust to Rattle. It is not the original crate, and its
+> behavior and supported types differ in places.
 
 A crate for mucking around with piles of bytes.
 
@@ -34,27 +36,3 @@ the GPU, or things like that. I'm sure there's other examples, but honestly this
 crate is as popular as it is mostly because of Rust's 3D graphics community
 wanting to cast slices of different types into byte slices for sending to the
 GPU. Hi friends! Push those vertices, or whatever it is that you all do.
-
-## See Also
-
-While `bytemuck` is full of unsafe code, I've also started a "sibling crate"
-called [bitfrob](https://docs.rs/bitfrob/latest/bitfrob/), which is where
-operations that are 100% safe will be added.
-
-## Stability
-
-* The crate is 1.0 and I consider this it to be "basically done". New features
-  are usually being accepted when other people want to put in the work, but
-  myself I wanna move on to using `bytemuck` in bigger projects.
-* The default build of the `bytemuck` crate will continue to work with `rustc-1.34`
-  for at least the rest of the `1.y.z` versions.
-* Any other cargo features of the crate **are not** held to the same standard, and
-  may work only on the latest Stable or even only on latest Nightly.
-
-**Future Plans:** Once the [Safe Transmute Project][pg-st] completes and
-stabilizes ("eventually") this crate will be updated to use that as the
-underlying mechanism for transmutation bounds, and a 2.0 version of `bytemuck`
-will be released. The hope is for the 1.0 to 2.0 transition to be as seamless as
-possible, but the future is always uncertain.
-
-[pg-st]: https://rust-lang.github.io/rfcs/2835-project-safe-transmute.html

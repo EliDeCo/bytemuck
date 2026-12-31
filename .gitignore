@@ -1,6 +1,4 @@
-
-Cargo.lock
-**/*.rs.bk
-
-**/target/
+/target
+/bazel-*
+/MODULE.bazel.lock
 **/.vscode/

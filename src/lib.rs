@@ -7,7 +7,6 @@
 #![allow(clippy::type_complexity)]
 #![allow(clippy::manual_is_multiple_of)]
 #![cfg_attr(feature = "nightly_docs", feature(doc_cfg))]
-#![cfg_attr(feature = "nightly_portable_simd", feature(portable_simd))]
 #![cfg_attr(feature = "nightly_float", feature(f16, f128))]
 
 //! This crate gives small utilities for casting between plain data types.
@@ -54,14 +53,8 @@
 //! All the functions listed above are guarded by the [`Pod`] trait, which is a
 //! sub-trait of the [`Zeroable`] trait.
 //!
-//! If you enable the crate's `derive` feature then these traits can be derived
-//! on your own types. The derive macros will perform the necessary checks on
-//! your type declaration, and trigger an error if your type does not qualify.
-//!
-//! The derive macros might not cover all edge cases, and sometimes they will
-//! error when actually everything is fine. As a last resort you can impl these
-//! traits manually. However, these traits are `unsafe`, and you should
-//! carefully read the requirements before using a manual implementation.
+//! You can implement these traits on your own types by hand. They are `unsafe`,
+//! so carefully read the requirements of each trait before you do.
 //!
 //! ## Cargo Features
 //!
@@ -71,18 +64,32 @@
 //! The cargo features **do not** promise any particular MSRV, and they may
 //! increase their MSRV in new versions.
 //!
-//! * `derive`: Provide derive macros for the various traits.
 //! * `extern_crate_alloc`: Provide utilities for `alloc` related types such as
 //!   Box and Vec.
 //! * `zeroable_maybe_uninit` and `zeroable_atomics`: Provide more [`Zeroable`]
 //!   impls.
 //! * `pod_saturating`: Provide more [`Pod`] and [`Zeroable`] impls.
-//! * `wasm_simd` and `aarch64_simd`: Support more SIMD types.
 //! * `min_const_generics`: Provides appropriate impls for arrays of all lengths
 //!   instead of just for a select list of array lengths.
 //! * `must_cast`: Provides the `must_` functions, which will compile error if
 //!   the requested cast can't be statically verified.
 //! * `const_zeroed`: Provides a const version of the `zeroed` function.
+//!
+//! ## SIMD
+//!
+//! [`Zeroable`] and [`Pod`] are implemented for every `core::simd::Simd<T, N>`.
+//! There is no `core::arch` in Rattle, so its register types are replaced:
+//!
+//! * `__m128` is `f32x4`, `__m128d` is `f64x2`, and so on for wider registers.
+//! * `__m128i` and `v128` don't say what their lanes are. Pick a vector of the
+//!   same size, such as `u8x16` or `i32x4`.
+//! * A group such as `float32x2x3_t` is an array, `[f32x2; 3]`.
+//! * `poly` and `bf16` vectors have no lane type of their own. Hold their bits
+//!   in unsigned lanes of the same width. Arithmetic on those is ordinary
+//!   integer arithmetic.
+//!
+//! Use [`cast`] to view the same bits as other lanes, as from `u8x16` to
+//! `i32x4`. It doesn't convert the lanes' values.
 //!
 //! ## Related Crates
 //!
@@ -90,15 +97,6 @@
 //!   packed little-endian, big-endian and native-endian integer and floating
 //!   point number types.
 
-#[cfg(all(target_arch = "aarch64", feature = "aarch64_simd"))]
-use core::arch::aarch64;
-#[cfg(all(target_arch = "wasm32", feature = "wasm_simd"))]
-use core::arch::wasm32;
-#[cfg(target_arch = "x86")]
-use core::arch::x86;
-#[cfg(target_arch = "x86_64")]
-use core::arch::x86_64;
-//
 use core::{
   marker::*,
   mem::{align_of, size_of},
@@ -139,21 +137,6 @@ macro_rules! transmute {
         .dst,
     )
   }};
-}
-
-/// A macro to implement marker traits for various simd types.
-/// #[allow(unused)] because the impls are only compiled on relevant platforms
-/// with relevant cargo features enabled.
-#[allow(unused)]
-macro_rules! impl_unsafe_marker_for_simd {
-  ($(#[cfg($cfg_predicate:meta)])? unsafe impl $trait:ident for $platform:ident :: {}) => {};
-  ($(#[cfg($cfg_predicate:meta)])? unsafe impl $trait:ident for $platform:ident :: { $first_type:ident $(, $types:ident)* $(,)? }) => {
-    $( #[cfg($cfg_predicate)] )?
-    $( #[cfg_attr(feature = "nightly_docs", doc(cfg($cfg_predicate)))] )?
-    unsafe impl $trait for $platform::$first_type {}
-    $( #[cfg($cfg_predicate)] )? // To prevent recursion errors if nothing is going to be expanded anyway.
-    impl_unsafe_marker_for_simd!($( #[cfg($cfg_predicate)] )? unsafe impl $trait for $platform::{ $( $types ),* });
-  };
 }
 
 /// A macro for conditionally const-ifying a function.
@@ -222,20 +205,6 @@ mod offset_of;
 
 mod transparent;
 pub use transparent::*;
-
-// This module is just an implementation detail for the derive macros. It needs
-// to be public to be usable from the macros, but it shouldn't be considered
-// part of bytemuck's public API.
-#[cfg(feature = "derive")]
-#[doc(hidden)]
-pub mod derive;
-
-#[cfg(feature = "derive")]
-#[cfg_attr(feature = "nightly_docs", doc(cfg(feature = "derive")))]
-pub use bytemuck_derive::{
-  AnyBitPattern, ByteEq, ByteHash, CheckedBitPattern, Contiguous, NoUninit,
-  Pod, TransparentWrapper, Zeroable,
-};
 
 /// The things that can go wrong when casting between [`Pod`] data forms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -28,17 +28,9 @@ use crate::{
 /// your type directly instead of [`CheckedBitPattern`] as it gives greater
 /// flexibility.
 ///
-/// # Derive
-///
-/// A `#[derive(CheckedBitPattern)]` macro is provided under the `derive`
-/// feature flag which will automatically validate the requirements of this
-/// trait and implement the trait for you for both enums and structs. This is
-/// the recommended method for implementing the trait, however it's also
-/// possible to do manually.
-///
 /// # Example
 ///
-/// If manually implementing the trait, we can do something like so:
+/// To implement the trait, we can do something like so:
 ///
 /// ```rust
 /// use bytemuck::{CheckedBitPattern, NoUninit};
