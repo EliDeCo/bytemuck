@@ -151,12 +151,6 @@ fn test_try_pod_read_unaligned() {
   let u32s = [0xaabbccdd, 0x11223344_u32];
   let bytes = bytemuck::checked::cast_slice::<u32, u8>(&u32s);
 
-  #[cfg(target_endian = "big")]
-  assert_eq!(
-    checked::try_pod_read_unaligned::<NonZeroU32>(&bytes[1..5]),
-    Ok(NonZeroU32::new(0xbbccdd11).unwrap())
-  );
-  #[cfg(target_endian = "little")]
   assert_eq!(
     checked::try_pod_read_unaligned::<NonZeroU32>(&bytes[1..5]),
     Ok(NonZeroU32::new(0x44aabbcc).unwrap())

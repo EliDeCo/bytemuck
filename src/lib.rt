@@ -1,5 +1,4 @@
 #![dialect(Rust)]
-#![no_std]
 #![warn(missing_docs)]
 #![allow(unused_mut)]
 #![allow(clippy::match_like_matches_macro)]
@@ -7,8 +6,6 @@
 #![allow(clippy::result_unit_err)]
 #![allow(clippy::type_complexity)]
 #![allow(clippy::manual_is_multiple_of)]
-#![cfg_attr(feature = "nightly_docs", feature(doc_cfg))]
-#![cfg_attr(feature = "nightly_float", feature(f16, f128))]
 
 //! This crate gives small utilities for casting between plain data types.
 //!
@@ -45,9 +42,9 @@
 //! invalid input, there's also `try_` versions which will return a `Result`.
 //!
 //! If you would like to statically ensure that a cast will work at runtime you
-//! can use the `must_cast` crate feature and the `must_` casting functions. A
-//! "must cast" that can't be statically known to be valid will cause a
-//! compilation error (and sometimes a very hard to read compilation error).
+//! can use the `must_` casting functions. A "must cast" that can't be statically
+//! known to be valid will cause a compilation error (and sometimes a very hard
+//! to read compilation error).
 //!
 //! ## Using Your Own Types
 //!
@@ -57,24 +54,13 @@
 //! You can implement these traits on your own types by hand. They are `unsafe`,
 //! so carefully read the requirements of each trait before you do.
 //!
-//! ## Cargo Features
+//! ## Features
 //!
-//! The crate supports Rust 1.34 when no features are enabled, and so there's
-//! cargo features for thing that you might consider "obvious".
+//! There are no features to turn on. Every impl and function is always
+//! available.
 //!
-//! The cargo features **do not** promise any particular MSRV, and they may
-//! increase their MSRV in new versions.
-//!
-//! * `extern_crate_alloc`: Provide utilities for `alloc` related types such as
-//!   Box and Vec.
-//! * `zeroable_maybe_uninit` and `zeroable_atomics`: Provide more [`Zeroable`]
-//!   impls.
-//! * `pod_saturating`: Provide more [`Pod`] and [`Zeroable`] impls.
-//! * `min_const_generics`: Provides appropriate impls for arrays of all lengths
-//!   instead of just for a select list of array lengths.
-//! * `must_cast`: Provides the `must_` functions, which will compile error if
-//!   the requested cast can't be statically verified.
-//! * `const_zeroed`: Provides a const version of the `zeroed` function.
+//! The casts for allocated types, such as `Box` and `Vec`, are not available
+//! yet. They need raw pointers to slices, which Rattle does not have.
 //!
 //! ## SIMD
 //!
@@ -111,64 +97,19 @@ use core::{
 #[doc(hidden)]
 pub use ::core as __core;
 
-#[cfg(not(feature = "min_const_generics"))]
-macro_rules! impl_unsafe_marker_for_array {
-  ( $marker:ident , $( $n:expr ),* ) => {
-    $(unsafe impl<T> $marker for [T; $n] where T: $marker {})*
-  }
-}
-
 /// A macro to transmute between two types without requiring knowing size
 /// statically.
 macro_rules! transmute {
   ($val:expr) => {
     ::core::mem::transmute_copy(&::core::mem::ManuallyDrop::new($val))
   };
-  // This arm is for use in const contexts, where the borrow required to use
-  // transmute_copy poses an issue since the compiler hedges that the type
-  // being borrowed could have interior mutability.
-  ($srcty:ty; $dstty:ty; $val:expr) => {{
-    #[repr(C)]
-    union Transmute<A, B> {
-      src: ::core::mem::ManuallyDrop<A>,
-      dst: ::core::mem::ManuallyDrop<B>,
-    }
-    ::core::mem::ManuallyDrop::into_inner(
-      Transmute::<$srcty, $dstty> { src: ::core::mem::ManuallyDrop::new($val) }
-        .dst,
-    )
-  }};
 }
 
-/// A macro for conditionally const-ifying a function.
-/// #[allow(unused)] because currently it is only used with the `must_cast` feature.
-#[allow(unused)]
-macro_rules! maybe_const_fn {
-  (
-      #[cfg($cfg_predicate:meta)]
-      $(#[$attr:meta])*
-      $vis:vis $(unsafe $($unsafe:lifetime)?)? fn $name:ident $($rest:tt)*
-  ) => {
-      #[cfg($cfg_predicate)]
-      $(#[$attr])*
-      $vis const $(unsafe $($unsafe)?)? fn $name $($rest)*
-
-      #[cfg(not($cfg_predicate))]
-      $(#[$attr])*
-      $vis $(unsafe $($unsafe)?)? fn $name $($rest)*
-    };
-}
-
-#[cfg(feature = "extern_crate_std")]
-extern crate std;
-
-#[cfg(feature = "extern_crate_alloc")]
-extern crate alloc;
-#[cfg(feature = "extern_crate_alloc")]
-#[cfg_attr(feature = "nightly_docs", doc(cfg(feature = "extern_crate_alloc")))]
-pub mod allocation;
-#[cfg(feature = "extern_crate_alloc")]
-pub use allocation::*;
+// Note: disabled until `allocation` is rewritten without raw pointers to
+// slices, which Rattle does not have.
+// extern crate alloc;
+// pub mod allocation;
+// pub use allocation::*;
 
 mod anybitpattern;
 pub use anybitpattern::*;
@@ -188,10 +129,7 @@ pub use pod::*;
 mod pod_in_option;
 pub use pod_in_option::*;
 
-#[cfg(feature = "must_cast")]
 mod must;
-#[cfg(feature = "must_cast")]
-#[cfg_attr(feature = "nightly_docs", doc(cfg(feature = "must_cast")))]
 pub use must::*;
 
 mod no_uninit;
@@ -228,23 +166,12 @@ pub enum PodCastError {
   /// exact.
   AlignmentMismatch,
 }
-#[cfg(not(target_arch = "spirv"))]
-impl core::fmt::Display for PodCastError {
-  fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+impl std::fmt::Display for PodCastError {
+  fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
     write!(f, "{:?}", self)
   }
 }
-#[cfg(feature = "extern_crate_std")]
-#[cfg_attr(feature = "nightly_docs", doc(cfg(feature = "extern_crate_std")))]
 impl std::error::Error for PodCastError {}
-
-// Rust 1.81+
-#[cfg(all(
-  feature = "impl_core_error",
-  not(feature = "extern_crate_std"),
-  not(target_arch = "spirv")
-))]
-impl core::error::Error for PodCastError {}
 
 /// Re-interprets `&T` as `&[u8]`.
 ///
@@ -270,7 +197,7 @@ pub fn bytes_of_mut<T: NoUninit + AnyBitPattern>(t: &mut T) -> &mut [u8] {
 ///
 /// This is like [`try_from_bytes`] but will panic on error.
 #[inline]
-#[cfg_attr(feature = "track_caller", track_caller)]
+#[track_caller]
 pub fn from_bytes<T: AnyBitPattern>(s: &[u8]) -> &T {
   unsafe { internal::from_bytes(s) }
 }
@@ -281,7 +208,7 @@ pub fn from_bytes<T: AnyBitPattern>(s: &[u8]) -> &T {
 ///
 /// This is like [`try_from_bytes_mut`] but will panic on error.
 #[inline]
-#[cfg_attr(feature = "track_caller", track_caller)]
+#[track_caller]
 pub fn from_bytes_mut<T: NoUninit + AnyBitPattern>(s: &mut [u8]) -> &mut T {
   unsafe { internal::from_bytes_mut(s) }
 }
@@ -308,7 +235,7 @@ pub fn try_pod_read_unaligned<T: AnyBitPattern>(
 /// ## Panics
 /// * This is like `try_pod_read_unaligned` but will panic on failure.
 #[inline]
-#[cfg_attr(feature = "track_caller", track_caller)]
+#[track_caller]
 pub fn pod_read_unaligned<T: AnyBitPattern>(bytes: &[u8]) -> T {
   unsafe { internal::pod_read_unaligned(bytes) }
 }
@@ -343,7 +270,7 @@ pub fn try_from_bytes_mut<T: NoUninit + AnyBitPattern>(
 ///
 /// * This is like [`try_cast`], but will panic on a size mismatch.
 #[inline]
-#[cfg_attr(feature = "track_caller", track_caller)]
+#[track_caller]
 pub fn cast<A: NoUninit, B: AnyBitPattern>(a: A) -> B {
   unsafe { internal::cast(a) }
 }
@@ -354,7 +281,7 @@ pub fn cast<A: NoUninit, B: AnyBitPattern>(a: A) -> B {
 ///
 /// This is [`try_cast_mut`] but will panic on error.
 #[inline]
-#[cfg_attr(feature = "track_caller", track_caller)]
+#[track_caller]
 pub fn cast_mut<A: NoUninit + AnyBitPattern, B: NoUninit + AnyBitPattern>(
   a: &mut A,
 ) -> &mut B {
@@ -367,7 +294,7 @@ pub fn cast_mut<A: NoUninit + AnyBitPattern, B: NoUninit + AnyBitPattern>(
 ///
 /// This is [`try_cast_ref`] but will panic on error.
 #[inline]
-#[cfg_attr(feature = "track_caller", track_caller)]
+#[track_caller]
 pub fn cast_ref<A: NoUninit, B: AnyBitPattern>(a: &A) -> &B {
   unsafe { internal::cast_ref(a) }
 }
@@ -378,7 +305,7 @@ pub fn cast_ref<A: NoUninit, B: AnyBitPattern>(a: &A) -> &B {
 ///
 /// This is [`try_cast_slice`] but will panic on error.
 #[inline]
-#[cfg_attr(feature = "track_caller", track_caller)]
+#[track_caller]
 pub fn cast_slice<A: NoUninit, B: AnyBitPattern>(a: &[A]) -> &[B] {
   unsafe { internal::cast_slice(a) }
 }
@@ -389,7 +316,7 @@ pub fn cast_slice<A: NoUninit, B: AnyBitPattern>(a: &[A]) -> &[B] {
 ///
 /// This is [`try_cast_slice_mut`] but will panic on error.
 #[inline]
-#[cfg_attr(feature = "track_caller", track_caller)]
+#[track_caller]
 pub fn cast_slice_mut<
   A: NoUninit + AnyBitPattern,
   B: NoUninit + AnyBitPattern,
@@ -544,7 +471,6 @@ pub fn fill_zeroes<T: Zeroable>(slice: &mut [T]) {
 }
 
 /// Same as [`Zeroable::zeroed`], but as a `const fn` const.
-#[cfg(feature = "const_zeroed")]
 #[inline]
 #[must_use]
 pub const fn zeroed<T: Zeroable>() -> T {
