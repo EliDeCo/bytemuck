@@ -122,6 +122,11 @@ mod _ ⦃D : Declarations⦄ where
   abbrev pub an_atomic_u64 : ZeroField
   an_atomic_u64 = field (core.sync-atomic-plain-Atomic-source D a_u64.type) (number 0) tt
 
+  -- F is a number type.
+  abbrev pub a_simd : (F : ZeroField) (count : ℕ) → ZeroField
+  a_simd F count =
+      field (core.simd-Simd-source D F.type count) (listed (replicate count F.model)) (replicate count F.zero)
+
   abbrev pub a_maybe_uninit : SourceType → ZeroField
   a_maybe_uninit T = field (core.mem-maybe_uninit-MaybeUninit-source D T) (number 0) none
 

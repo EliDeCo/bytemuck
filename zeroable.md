@@ -84,8 +84,8 @@ Then go through the `EDIT` lines.
 from RattleGenerated.Prelude use ThisTarget, ⊤
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
 from Rattle.bytemuck.specs.Lemmas {𝓁} use
-    ZeroField, a_cell, a_manually_drop, a_maybe_uninit, a_reverse, a_saturating, a_struct, a_tuple, a_u64,
-    a_wrapping, an_array, an_atomic_u64, an_unsafe_cell, field, first_promises
+    ZeroField, a_cell, a_manually_drop, a_maybe_uninit, a_reverse, a_saturating, a_simd, a_struct, a_tuple,
+    a_u64, a_wrapping, an_array, an_atomic_u64, an_unsafe_cell, field, first_promises
 use Rattle.MY_CRATE.contracts {𝓁} as MY_CRATE
 use Rattle.MY_CRATE.crate.given {𝓁} as given
 from RattleChecker.Starred {𝓁} use RestAfterCall
@@ -199,11 +199,14 @@ it has spaces.
 | `UnsafeCell<F>` | `UnsafeCell::<F>::zeros_are_valid()` | `F-zero` | `F-model` | `an_unsafe_cell F-entry` |
 | `Cell<F>` | `Cell::<F>::zeros_are_valid()` | `tt` | `bytemuck.number 0` | `a_cell F-entry` |
 | `AtomicU64` | `AtomicU64::zeros_are_valid()` | `tt` | `bytemuck.number 0` | `an_atomic_u64` |
+| `Simd<u64, 4>` | `Simd::<u64, 4>::zeros_are_valid()` | `bytemuck.replicate 4 0` | `bytemuck.listed (bytemuck.replicate 4 (bytemuck.number 0))` | `a_simd a_u64 4` |
+| `Simd<u64, N>` (your `const N`) | `Simd::<u64, N>::zeros_are_valid()` | `bytemuck.replicate N 0` | `bytemuck.listed (bytemuck.replicate N (bytemuck.number 0))` | `a_simd a_u64 g.N` |
 | `MaybeUninit<T>` | `MaybeUninit::<T>::zeros_are_valid()` | `None` | `bytemuck.number 0` | `a_maybe_uninit g.T` |
 | `MaybeUninit<F>` | `MaybeUninit::<F>::zeros_are_valid()` | `None` | `bytemuck.number 0` | `a_maybe_uninit F-entry.type` |
 | `Player<F>` (your own) | `Player::<F>::zeros_are_valid()` | `record { id = 0; score = F-zero }` | `bytemuck.variant 0 [ bytemuck.number 0, F-model ]` | `a_struct (MY_CRATE.Player-source D F-entry.type) [ a_u64, F-entry ] (record { id = 0; score = F-zero })` |
 | `Pos` (your own, no parameters) | `Pos::zeros_are_valid()` | `record { x = 0; y = 0 }` | `bytemuck.variant 0 [ bytemuck.number 0, bytemuck.number 0 ]` | `a_struct (MY_CRATE.Pos-source D) [ a_u64, a_u64 ] (record { x = 0; y = 0 })` |
 
 - In a list entry, write `g.T-ZeroBytes.zero` where the Rust file says `T-ZeroBytes.zero`.
+- For `Simd<u64, N>`, your struct and both impls also need `where LaneCount<N>: SupportedLaneCount`.
 - Your own struct has to be `Zeroable` itself first. Its zero and model are the ones you gave it, and `a_struct` takes its
   `-source`, its list, and its zero. If it's in a module, write `MY_CRATE.shapes-Player-source`.

@@ -38,6 +38,7 @@ from Rattle.bytemuck.crate.given {𝓁} use
     zeroable-Zeroable-zeroed-given, zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-MaybeUninit-T-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-given
 from Rattle.bytemuck.specs use zeros_mean
 from Rattle.bytemuck.specs.Lemmas {𝓁} use ZeroField, field, first_promises
@@ -192,6 +193,12 @@ zeroable-impl-ZeroBytes-for-A-zeros_are_valid-zeros_are_valid*-rest g _ _ =
 abbrev pub zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid :
     zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-given
 zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `Simd<u64, N>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
 
 -- ---- `MaybeUninit<T>`
 

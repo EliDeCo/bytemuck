@@ -2,6 +2,7 @@ use super::*;
 use core::cell::{Cell, UnsafeCell};
 use core::cmp::Reverse;
 use core::mem::{ManuallyDrop, MaybeUninit};
+use core::simd::{LaneCount, Simd, SupportedLaneCount};
 use core::sync::atomic::AtomicU64;
 
 /// The proof that bytes that are all 0 are a valid value of this type.
@@ -55,7 +56,7 @@ pub trait Zeroable: ZeroBytes {
   }
 }
 
-// Only `u64`, arrays, tuples, and structs with one field for now.
+// Only `u64`, arrays, tuples, vectors of `u64`, and structs with one field for now.
 impl Zeroable for u64 { ghost always_returns = { specs.always }; }
 impl ZeroBytes for u64 {
   ghost zero = { 0 };
@@ -393,6 +394,26 @@ impl ZeroBytes for AtomicU64 {
   fn zeros_are_valid() {
     core::mem::size_of::<Self>();
     core::mem::size_of::<UnsafeCell<u64>>();
+  }
+}
+
+// One impl for every number of lanes that `Simd` can have, but only for `u64`. Each
+// number type needs its own, since `T: SimdElement` doesn't tell a proof that `T`
+// is a number, or that its `clone` always returns.
+impl<const N: usize> Zeroable for Simd<u64, N>
+where
+  LaneCount<N>: SupportedLaneCount,
+{
+  ghost always_returns = { specs.always };
+}
+impl<const N: usize> ZeroBytes for Simd<u64, N>
+where
+  LaneCount<N>: SupportedLaneCount,
+{
+  ghost zero = { specs.replicate N 0 };
+  ghost model = { specs.listed (specs.replicate N (specs.number 0)) };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
   }
 }
 

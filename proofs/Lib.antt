@@ -11,6 +11,7 @@ use Rattle.core.contracts {𝓁} as core
 from Rattle.bytemuck.specs use copies, zeros_mean
 from Rattle.bytemuck.specs.Lemmas {𝓁} use
     ReadsZeros, a_tuple, each_copy, field, free, making_promise, next_promise, struct_reads_each, struct_returns
+from Rattle.core.specs.Lemmas.Numbers.Simd use map-replicate
 from Rattle.core.specs.Lemmas.Objects.Tails.Structs use IsStruct, is_struct
 from Rattle.core.specs.Lemmas.Unsafe.Slices {𝓁} use slices_used
 from Rattle.core.specs.Unsafe.Zeroed {𝓁} use zeros, zeros_as
@@ -21,31 +22,35 @@ from RattleDescriptions.Tuple {𝓁} use tuple_type
 from RattleDescriptions.Derived {𝓁} use arguments_of
 from RattleGenerated.Logic.Types.Forms {𝓁} use no_layout
 from RattleIntegers.Integer use pos
-from RattleLanguage.Layout use Layout, layout_of
+from RattleLanguage.Layout use Layout, if_small, is_vector, layout_of, layout_within
 from RattleLanguage.Layout.Scalars use int_layout
-from RattleLanguage.Layout.Shapes use decode_fields, elements
-from RattleLanguage.Options use bind, is_some
+from RattleLanguage.Layout.Shapes use Shape, aggregate_layout, array_shape, decode_fields, elements
+from RattleLanguage.Options use bind, is_some, only_if
+from RattleLanguage.Proofs.Options use bind_found, only_if_found
 from RattleLanguage.Syntax use IntTy, Ty
-from RattleLanguage.Types use Concrete, array_of, maybe_uninit_of
+from RattleLanguage.Types use Concrete, array_of, maybe_uninit_of, scalar, simd_of
 from RattleLanguage.Value use Value, aggregate, from_bits, next_value, no_values, to_values
-from RattleOwnership.Builtin {𝓁} use HasBuiltins
+from RattleOwnership.Builtin {𝓁} use HasBuiltins, Scalar
+from RattleOwnership.Builtin.Simd {𝓁} use Simd
 from RattleOwnership.Ends use Ends
 from RattleOwnership.Formula {𝓁} use Formula, ftrue
 from RattleOwnership.Lifetime use Lifetime
 from RattleOwnership.Meaning {𝓁} use mean, own
 from RattleOwnership.Model use Model, listed, nil, number
 from RattleOwnership.Name {𝓁} use Name, concrete_of
-from RattleOwnership.References use decode_list
+from RattleOwnership.References use decode_list, scalar_model
 from RattleOwnership.Setting {𝓁} use
     Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
 from RattleOwnership.Slice {𝓁} use Array
 from RattleOwnership.Source {𝓁} use SourceType, unsigned_source
+from RattleOwnership.Stored.Setting {𝓁} use Defines
 from RattleOwnership.Values use HasLayout, int_type, layout_for
 from RattleSep.Places.Arrays {𝓁} use array_size, array_within, element_layout
 from RattleSep.Places.Laws {𝓁} use maybe_uninit_is
 from RattleSep.Places.Offsets {𝓁} use array_is
 from RattleSep.Places.Typing use
-    field_has_layout, has_layout_if, is_layout_for, layout_is, the_variant
+    field_has_layout, has_layout_if, is_layout_for, layout_found, layout_is, the_variant
+from RattleSep.Places.Variants use deeper
 from RattleSep.Statements.Effects {𝓁} use zero_is_read
 from RattleSpecs.Contract {𝓁} use the_logic
 from RattleSpecs.Proofs.SepAssertion {𝓁} use
@@ -56,17 +61,19 @@ from RattleSpecs.Proofs.SepQuantifiers use
 from RattleSpecs.Proofs.SepScript {𝓁} use begin, by, entailed, finish, have, ◌>>=◌, ◌>>◌
 from RattleStatements.Proofs.Calls {𝓁} use known_by
 from RattleTypes.Builtin.Owned {𝓁} use scalar_in
+from RattleTypes.Builtin.Simd {𝓁} use simd_in, simd_type
 from RattleTypes.Observing use observed_mono
 from RattleTypes.Slice {𝓁} use HasSlices
 from RattleTypes.Slice.Arrays {𝓁} use array_in, own_elements
 from RattleTypes.Rules.Ownership {𝓁} use pack
 from RattleTyping.Entry {𝓁} use Entry
 from RattleTyping.Givens {𝓁} use use_among
-from native.List use length-replicate, replicate
+from RattleTyping.Proofs.Lanes {𝓁} use same_values
+from native.List use length, length-replicate, replicate
 from std.Bool use false, true
-from std.List use List, [], ◌∷◌
-from std.Option use none, some
-from std.Path use ap, refl, ◌∙◌, ◌≡◌
+from std.List use List, [], map, ◌∷◌
+from std.Option use none, some, some-injective
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
@@ -202,6 +209,59 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
           ⨾ each_copy z.0 (for_each λ v.
             choosing _ (_, (inside z.1).1 v.0 v.1) (packs v.0)))
 
+  -- ---- Vectors
+
+  -- If zeros are read as the lane `v`, they are read as any number of them.
+  lanes_read : {t : Concrete} {v : Value} (count start : ℕ) → ReadsZeros t v
+      → decode_fields (elements (layout_for t) start count) zeros ≡ some (to_values (replicate count v))
+  unfolding replicate
+  lanes_read zero _ _ = refl
+  lanes_read {t} {v} (suc count) start reads =
+      λ i. bind (reads i) λ a. bind (lanes_read count (start + (layout_for t).size) reads i) λ b. some (next_value a b)
+
+  -- A vector is laid out as an array is, but for its alignment.
+  vector_reads : {t : Concrete} {v : Value} (count : ℕ) → HasLayout (simd_of t count) → ReadsZeros t v
+      → ReadsZeros (simd_of t count) (aggregate (simd_of t count) 0 (to_values (replicate count v)))
+  vector_reads {t} {v} count laid reads =
+      let D = S.declarations in
+      let c = simd_of t count in
+      let f = layout_within D D.limits.max_type_depth in
+      let aligned = λ (l : Layout). record (array_shape l count) { align = count * l.size } in
+      let lane = bind (only_if (is_vector t count) t) f in
+      let (shape, is_small, is_layout) =
+        bind_found (bind (bind lane λ l. some (aligned l)) (if_small D))
+          (λ s. some (aggregate_layout D.target c s)) (layout_found laid) in
+      let (own, is_found, passes) = bind_found (bind lane λ l. some (aligned l)) (if_small D) is_small in
+      let (_, same_shape) = only_if_found _ own passes in
+      let (inner, is_inner, is_own) = bind_found lane (λ l. some (aligned l)) is_found in
+      let (_, is_lane, has_layout) = bind_found (only_if (is_vector t count) t) f is_inner in
+      let inner_is : layout_for t ≡ inner =
+        layout_is t inner (deeper D.limits.max_type_depth t inner (
+          ap f (only_if_found (is_vector t count) t is_lane).1 ∙ has_layout)) in
+      let is : layout_for c ≡ aggregate_layout D.target c (aligned inner) = sym (
+        ap (aggregate_layout D.target c) (some-injective (aligned inner) own is_own ∙ same_shape)
+        ∙ some-injective _ (layout_for c) is_layout) in
+      ap (λ (l : Layout). l.decode zeros) (is ∙ ap (λ l. aggregate_layout D.target c (aligned l)) (sym inner_is))
+      ∙ λ i. bind (lanes_read count 0 reads i) λ vs. some (aggregate c 0 vs)
+
+  -- The promise for a vector of any number type `ty` whose zero is `v`.
+  vectors_of_zeros : {id : ℕ} (defines : Defines id simd_type) (ty : Ty) (v : Value) (count : ℕ)
+      {A : Type 0} (decode : Ends → Model → A) (value : A)
+      → ReadsZeros (scalar ty) v
+      → ((π : Ends) → decode π (scalar_model v) ≡ value)
+      → emp ⊢ mean (zeros_mean (Simd id (simd_of (scalar ty) count) (Scalar ty)) (decode_list decode)
+          (listed (replicate count (scalar_model v))) (replicate count value))
+  vectors_of_zeros defines ty v count decode value reads sees =
+      let c = simd_of (scalar ty) count in
+      let lanes = same_values (replicate count v) in
+      add_emp ⨾ mono (give λ π. decode_same decode π (scalar_model v) value count (sees π))
+        (for_all λ z. free z.0 (
+          choosing _ (_, vector_reads count z.1 reads)
+            (simd_in defines c (Scalar ty) _ _ (
+              ap length lanes ∙ length-replicate count v,
+              ap (λ vs. listed (map scalar_model vs)) lanes ∙ ap listed (map-replicate scalar_model count v),
+              refl))))
+
   -- ---- Calling `zeros_are_valid`
 
   -- The call takes nothing, and hands over the promise P.
@@ -249,16 +309,18 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
   -- ---- `u64`
 
   -- Eight bytes that are 0 are read as the `u64` 0.
+  reads_a_u64 : ReadsZeros (int_type IntTy.u64) (Value.int IntTy.u64 (pos 0))
+  reads_a_u64 =
+      let target = S.declarations.target in
+      ap (λ (l : Layout). l.decode zeros)
+        (layout_is (int_type IntTy.u64) (int_layout target IntTy.u64) refl)
+      ∙ λ i. bind (zero_is_read target.endianness IntTy.u64 i)
+          λ bits. some (Value.int IntTy.u64 (from_bits IntTy.u64 bits))
+
   zeros_are_a_u64 : let T = unsigned_source IntTy.u64 in emp ⊢ mean (zeros_mean T.name T.decode (number 0) 0)
   zeros_are_a_u64 =
-      let target = S.declarations.target in
-      let reads_zero : (layout_for (int_type IntTy.u64)).decode zeros ≡ some (Value.int IntTy.u64 (pos 0)) =
-        ap (λ (l : Layout). l.decode zeros)
-          (layout_is (int_type IntTy.u64) (int_layout target IntTy.u64) refl)
-        ∙ λ i. bind (zero_is_read target.endianness IntTy.u64 i)
-            λ bits. some (Value.int IntTy.u64 (from_bits IntTy.u64 bits)) in
       add_emp ⨾ mono (give λ _. refl)
-        (for_all λ z. free z.0 (choosing _ (_, reads_zero) (scalar_in (Ty.int IntTy.u64) _)))
+        (for_all λ z. free z.0 (choosing _ (_, reads_a_u64) (scalar_in (Ty.int IntTy.u64) _)))
 
   pub zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-returns* :
       (e : Entry needs.zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-subject)
@@ -811,6 +873,21 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
         steps = entailed (making_promise (λ _. (refl, tt)) (
             zeros_are_a_u64
             ⨾ struct_of_zeros T W (inside_both (wraps is_inner) (wraps is_wrapper)) packs 0 _ λ _ _. refl));
+      }
+
+  -- ---- `Simd<u64, N>`
+
+  pub zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-returns* e _ _ =
+      let uses = needs.zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-subject.uses in
+      let has = use_among e.basics e.budget.callees uses e.uses_hold in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            vectors_of_zeros (has core.simd-Simd-ownership refl) (Ty.int IntTy.u64) _ e.generics.N
+              (unsigned_source IntTy.u64).decode 0 reads_a_u64 λ _. refl));
       }
 
   -- ---- `MaybeUninit<T>`
