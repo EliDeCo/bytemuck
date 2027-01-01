@@ -25,7 +25,7 @@ from RattleGenerated.Logic.Types.Forms {𝓁} use no_layout
 from RattleIntegers.Integer use pos
 from RattleLanguage.Bytes use read_number, read_provenance
 from RattleLanguage.Layout use Layout, if_small, is_vector, layout_of, layout_within
-from RattleLanguage.Layout.Scalars use int_layout, pointer_layout
+from RattleLanguage.Layout.Scalars use bool_layout, int_layout, pointer_layout, unit_layout
 from RattleLanguage.Layout.Shapes use Shape, aggregate_layout, array_shape, decode_fields, elements
 from RattleLanguage.Options use bind, is_some, only_if
 from RattleLanguage.Proofs.Options use bind_found, only_if_found
@@ -33,7 +33,7 @@ from RattleLanguage.Syntax use IntTy, Ty
 from RattleLanguage.Target use Endianness, PointerSize, big_endian, bits32, bits64, little_endian
 from RattleLanguage.Types use Concrete, array_of, maybe_uninit_of, scalar, simd_of
 from RattleLanguage.Value use Value, aggregate, from_bits, next_value, no_values, to_values
-from RattleOwnership.Builtin {𝓁} use HasBuiltins, Scalar
+from RattleOwnership.Builtin {𝓁} use HasBuiltins, IsChar, Scalar
 from RattleOwnership.Builtin.Simd {𝓁} use Simd
 from RattleOwnership.Ends use Ends
 from RattleOwnership.Formula {𝓁} use Formula, ftrue
@@ -45,9 +45,10 @@ from RattleOwnership.References use decode_list, scalar_model
 from RattleOwnership.Setting {𝓁} use
     Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
 from RattleOwnership.Slice {𝓁} use Array
-from RattleOwnership.Source {𝓁} use SourceType, pointer_source, unsigned_source
+from RattleOwnership.Source {𝓁} use
+    SourceType, bool_source, char_source, pointer_source, unit_source, unsigned_source
 from RattleOwnership.Stored.Setting {𝓁} use Defines
-from RattleOwnership.Values use HasLayout, int_type, layout_for
+from RattleOwnership.Values use HasLayout, bool_type, int_type, layout_for, unit_type
 from RattleSep.Places.Arrays {𝓁} use array_size, array_within, element_layout
 from RattleSep.Places.Laws {𝓁} use maybe_uninit_is
 from RattleSep.Places.Offsets {𝓁} use array_is
@@ -63,6 +64,7 @@ from RattleSpecs.Proofs.SepQuantifiers use
     choosing, for_all, for_each, for_each_beside, give, picking
 from RattleSpecs.Proofs.SepScript {𝓁} use begin, by, entailed, finish, have, ◌>>=◌, ◌>>◌
 from RattleStatements.Proofs.Calls {𝓁} use known_by
+from RattleTypes.Builtin.Chars {𝓁} use char_in
 from RattleTypes.Builtin.Owned {𝓁} use scalar_in
 from RattleTypes.Builtin.Simd {𝓁} use simd_in, simd_type
 from RattleTypes.Observing use observed_mono
@@ -73,7 +75,7 @@ from RattleTyping.Entry {𝓁} use Entry, Subject
 from RattleTyping.Givens {𝓁} use use_among
 from RattleTyping.Givens use find_use, key_of_use
 from RattleTyping.Proofs.Lanes {𝓁} use same_values
-from native.Bool use leb
+from native.Bool use eqb, leb, ltb
 from native.List use length, length-replicate, replicate
 from std.Bool use false, true
 from std.List use List, [], map, ◌∷◌
@@ -311,21 +313,30 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
                 (mono (observed_mono λ π _. (ap (T.decode π) is_model ∙ is_zero π, tt)) itself)));
       }
 
-  -- ---- `u64`
+  -- ---- Built-in types
 
-  -- Eight bytes that are 0 are read as the `u64` 0.
-  reads_a_u64 : ReadsZeros (int_type IntTy.u64) (Value.int IntTy.u64 (pos 0))
-  reads_a_u64 =
+  -- If zeros are read as the value `v` of a built-in type, we own that `v`, for it owns nothing else. `sees` says
+  -- that a contract sees it as `value`.
+  scalars_of_zeros : (ty : Ty) (v : Value) {A : Type 0} (decode : Ends → Model → A) (value : A)
+      → ReadsZeros (scalar ty) v
+      → ((π : Ends) → decode π (scalar_model v) ≡ value)
+      → emp ⊢ mean (zeros_mean (Scalar ty) decode (scalar_model v) value)
+  scalars_of_zeros ty v _ _ reads sees =
+      add_emp ⨾ mono (give sees) (for_all λ z. free z.0 (choosing _ (_, reads) (scalar_in ty v)))
+
+  -- Zero bytes are read as the number 0, whatever the order of a number's bytes.
+  reads_an_int : (ty : IntTy) → ReadsZeros (int_type ty) (Value.int ty (from_bits ty 0))
+  reads_an_int ty =
       let target = S.declarations.target in
-      ap (λ (l : Layout). l.decode zeros)
-        (layout_is (int_type IntTy.u64) (int_layout target IntTy.u64) refl)
-      ∙ λ i. bind (zero_is_read target.endianness IntTy.u64 i)
-          λ bits. some (Value.int IntTy.u64 (from_bits IntTy.u64 bits))
+      ap (λ (l : Layout). l.decode zeros) (layout_is (int_type ty) (int_layout target ty) refl)
+      ∙ λ i. bind (zero_is_read target.endianness ty i) λ bits. some (Value.int ty (from_bits ty bits))
+
+  -- ---- `u64`
 
   zeros_are_a_u64 : let T = unsigned_source IntTy.u64 in emp ⊢ mean (zeros_mean T.name T.decode (number 0) 0)
   zeros_are_a_u64 =
-      add_emp ⨾ mono (give λ _. refl)
-        (for_all λ z. free z.0 (choosing _ (_, reads_a_u64) (scalar_in (Ty.int IntTy.u64) _)))
+      scalars_of_zeros (Ty.int IntTy.u64) (Value.int IntTy.u64 (pos 0)) (unsigned_source IntTy.u64).decode 0
+        (reads_an_int IntTy.u64) λ _. refl
 
   pub zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-returns* :
       (e : Entry needs.zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-subject)
@@ -333,6 +344,54 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
   zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-returns* _ _ _ = record {
     same_locals = refl;
     steps = entailed (making_promise (λ _. (refl, tt)) zeros_are_a_u64);
+  }
+
+  -- ---- `bool`
+
+  -- A byte that is 0 is read as `false`. Only 0 and 1 are valid.
+  reads_false : ReadsZeros bool_type (Value.bool false)
+  reads_false =
+      let target = S.declarations.target in
+      ap (λ (l : Layout). l.decode zeros) (layout_is bool_type (bool_layout target) refl)
+      ∙ λ i. bind (zero_is_read target.endianness IntTy.u8 i) λ n. only_if (ltb n 2) (Value.bool (eqb n 1))
+
+  pub zeroable-impl-ZeroBytes-for-bool-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-bool-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-bool-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-bool-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        scalars_of_zeros Ty.bool (Value.bool false) bool_source.decode false reads_false λ _. refl));
+  }
+
+  -- ---- `char`
+
+  -- A `char` is laid out as a `u32`, but only some numbers are valid. `is_valid` says that 0 is one of them: it is
+  -- below 0x110000, and not a surrogate (0xd800 to 0xdfff).
+  zeros_are_a_char : let T = char_source in emp ⊢ mean (zeros_mean T.name T.decode (number 0) 0)
+  zeros_are_a_char =
+      let is_valid : IsChar 0 = (omega, λ surrogate. omega) in
+      add_emp ⨾ mono (give λ _. refl)
+        (for_all λ z. free z.0 (choosing _ (_, reads_an_int IntTy.u32) (char_in _ _ (refl, is_valid))))
+
+  pub zeroable-impl-ZeroBytes-for-char-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-char-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-char-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-char-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) zeros_are_a_char);
+  }
+
+  -- ---- `()`
+
+  pub zeroable-impl-ZeroBytes-for-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        scalars_of_zeros Ty.unit Value.unit unit_source.decode tt
+          (ap (λ (l : Layout). l.decode zeros) (layout_is unit_type unit_layout refl)) λ _. refl));
   }
 
   -- ---- `[T; N]`
@@ -876,8 +935,7 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
   zeros_are_null :
       let P = pointer_source Ty.raw_pointer in emp ⊢ mean (zeros_mean P.name P.decode (pointer_model null) null)
   zeros_are_null =
-      add_emp ⨾ mono (give λ _. refl)
-        (for_all λ z. free z.0 (choosing _ (_, reads_null) (scalar_in Ty.raw_pointer _)))
+      scalars_of_zeros Ty.raw_pointer (Value.ptr null) (pointer_source Ty.raw_pointer).decode null reads_null λ _. refl
 
   pub zeroable-impl-ZeroBytes-for-const-T-zeros_are_valid-returns* :
       (e : Entry needs.zeroable-impl-ZeroBytes-for-const-T-zeros_are_valid-subject)
@@ -962,8 +1020,30 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
         same_locals = refl;
         steps = entailed (making_promise (λ _. (refl, tt)) (
             vectors_of_zeros (has core.simd-Simd-ownership refl) (Ty.int IntTy.u64) _ e.generics.N
-              (unsigned_source IntTy.u64).decode 0 reads_a_u64 λ _. refl));
+              (unsigned_source IntTy.u64).decode 0 (reads_an_int IntTy.u64) λ _. refl));
       }
+
+  -- ---- `PhantomData<T>` and `PhantomPinned`, which are structs with no fields
+
+  pub zeroable-impl-ZeroBytes-for-PhantomData-T-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-PhantomData-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-PhantomData-T-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-PhantomData-T-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        struct_returns e (core.marker-PhantomData-source S.declarations e.generics.T)
+          (core.marker-PhantomData-type no_layout) [] refl refl refl refl (λ _ _. tt) λ _ _. refl));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-PhantomPinned-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-PhantomPinned-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-PhantomPinned-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-PhantomPinned-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        struct_returns e (core.marker-PhantomPinned-source S.declarations)
+          (core.marker-PhantomPinned-type no_layout) [] refl refl refl refl (λ _ _. tt) λ _ _. refl));
+  }
 
   -- ---- `MaybeUninit<T>`
 

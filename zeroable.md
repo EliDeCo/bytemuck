@@ -84,8 +84,9 @@ Then go through the `EDIT` lines.
 from RattleGenerated.Prelude use ThisTarget, ⊤
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
 from Rattle.bytemuck.specs.Lemmas {𝓁} use
-    ZeroField, a_cell, a_manually_drop, a_maybe_uninit, a_pointer, a_reverse, a_saturating, a_simd, a_struct, a_tuple,
-    a_u64, a_wrapping, an_array, an_atomic_ptr, an_atomic_u64, an_unsafe_cell, field, first_promises
+    ZeroField, a_bool, a_cell, a_char, a_manually_drop, a_maybe_uninit, a_phantom_data, a_phantom_pinned, a_pointer,
+    a_reverse, a_saturating, a_simd, a_struct, a_tuple, a_u64, a_unit, a_wrapping, an_array, an_atomic_ptr,
+    an_atomic_u64, an_unsafe_cell, field, first_promises
 use Rattle.MY_CRATE.contracts {𝓁} as MY_CRATE
 use Rattle.MY_CRATE.crate.given {𝓁} as given
 from RattleChecker.Starred {𝓁} use RestAfterCall
@@ -187,6 +188,9 @@ it has spaces.
 | Field type | Call | Zero | Model | List entry |
 |---|---|---|---|---|
 | `u64` | `u64::zeros_are_valid()` | `0` | `bytemuck.number 0` | `a_u64` |
+| `bool` | `bool::zeros_are_valid()` | `false` | `bytemuck.number 0` | `a_bool` |
+| `char` | `char::zeros_are_valid()` | `0` | `bytemuck.number 0` | `a_char` |
+| `()` | `<()>::zeros_are_valid()` | `tt` | `bytemuck.number 0` | `a_unit` |
 | `T` (your type parameter) | `T::zeros_are_valid()` | `T-ZeroBytes.zero` | `T-ZeroBytes.model` | `field g.T g.T-ZeroBytes.model g.T-ZeroBytes.zero` |
 | `[F; 4]` | `<[F; 4]>::zeros_are_valid()` | `bytemuck.replicate 4 F-zero` | `bytemuck.listed (bytemuck.replicate 4 F-model)` | `an_array F-entry 4` |
 | `[F; N]` (your `const N`) | `<[F; N]>::zeros_are_valid()` | `bytemuck.replicate N F-zero` | `bytemuck.listed (bytemuck.replicate N F-model)` | `an_array F-entry g.N` |
@@ -204,6 +208,10 @@ it has spaces.
 | `Simd<u64, N>` (your `const N`) | `Simd::<u64, N>::zeros_are_valid()` | `bytemuck.replicate N 0` | `bytemuck.listed (bytemuck.replicate N (bytemuck.number 0))` | `a_simd a_u64 g.N` |
 | `*const T` (any `T`) | `<*const T>::zeros_are_valid()` | `bytemuck.null` | `bytemuck.pointer_model bytemuck.null` | `a_pointer` |
 | `*mut T` (any `T`) | `<*mut T>::zeros_are_valid()` | `bytemuck.null` | `bytemuck.pointer_model bytemuck.null` | `a_pointer` |
+| `PhantomData<T>` (your type parameter) | `PhantomData::<T>::zeros_are_valid()` | `record {}` | `bytemuck.variant 0 []` | `a_phantom_data g.T` |
+| `PhantomData<F>` | `PhantomData::<F>::zeros_are_valid()` | `record {}` | `bytemuck.variant 0 []` | `a_phantom_data F-entry.type` |
+| `PhantomData<Tag>` (`Tag` is your own) | `PhantomData::<Tag>::zeros_are_valid()` | `record {}` | `bytemuck.variant 0 []` | `a_phantom_data (MY_CRATE.Tag-source D)` |
+| `PhantomPinned` | `PhantomPinned::zeros_are_valid()` | `record {}` | `bytemuck.variant 0 []` | `a_phantom_pinned` |
 | `MaybeUninit<T>` | `MaybeUninit::<T>::zeros_are_valid()` | `None` | `bytemuck.number 0` | `a_maybe_uninit g.T` |
 | `MaybeUninit<F>` | `MaybeUninit::<F>::zeros_are_valid()` | `None` | `bytemuck.number 0` | `a_maybe_uninit F-entry.type` |
 | `Player<F>` (your own) | `Player::<F>::zeros_are_valid()` | `record { id = 0; score = F-zero }` | `bytemuck.variant 0 [ bytemuck.number 0, F-model ]` | `a_struct (MY_CRATE.Player-source D F-entry.type) [ a_u64, F-entry ] (record { id = 0; score = F-zero })` |

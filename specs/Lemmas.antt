@@ -44,7 +44,8 @@ from RattleOwnership.Observations.Observing use observed
 from RattleOwnership.Setting {𝓁} use
     Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
 from RattleOwnership.Slice {𝓁} use Array
-from RattleOwnership.Source {𝓁} use SourceType, pointer_source, unsigned_source
+from RattleOwnership.Source {𝓁} use
+    SourceType, bool_source, char_source, pointer_source, unit_source, unsigned_source
 from RattleOwnership.Values use HasLayout, layout_for, or_else
 from RattleSep.Places.Aggregates use arranged
 from RattleSep.Places.Typing use
@@ -84,6 +85,15 @@ field T m value = record { type = T; model = m; zero = value }
 -- Fields of each type that is `Zeroable` so far. F is the field inside.
 abbrev pub a_u64 : ZeroField
 a_u64 = field (unsigned_source IntTy.u64) (number 0) 0
+
+abbrev pub a_bool : ZeroField
+a_bool = field bool_source (number 0) false
+
+abbrev pub a_char : ZeroField
+a_char = field char_source (number 0) 0
+
+abbrev pub a_unit : ZeroField
+a_unit = field unit_source (number 0) tt
 
 -- `*const T` and `*mut T`, for any `T`.
 abbrev pub a_pointer : ZeroField
@@ -128,6 +138,12 @@ mod _ ⦃D : Declarations⦄ where
 
   abbrev pub an_atomic_ptr : ZeroField
   an_atomic_ptr = field (core.sync-atomic-plain-Atomic-source D a_pointer.type) (number 0) tt
+
+  abbrev pub a_phantom_data : SourceType → ZeroField
+  a_phantom_data T = field (core.marker-PhantomData-source D T) (variant 0 []) (record {})
+
+  abbrev pub a_phantom_pinned : ZeroField
+  a_phantom_pinned = field (core.marker-PhantomPinned-source D) (variant 0 []) (record {})
 
   -- F is a number type.
   abbrev pub a_simd : (F : ZeroField) (count : ℕ) → ZeroField

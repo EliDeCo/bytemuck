@@ -56,10 +56,35 @@ pub trait Zeroable: ZeroBytes {
   }
 }
 
-// Only `u64`, raw pointers, arrays, tuples, vectors of `u64`, and structs with one field for now.
+// Only `u64`, `bool`, `char`, `()`, raw pointers, arrays, tuples, vectors of `u64`,
+// and structs with one field for now.
 impl Zeroable for u64 { ghost always_returns = { specs.always }; }
 impl ZeroBytes for u64 {
   ghost zero = { 0 };
+  ghost model = { specs.number 0 };
+  fn zeros_are_valid() {}
+}
+
+// Zero bytes are `false`.
+impl Zeroable for bool { ghost always_returns = { specs.always }; }
+impl ZeroBytes for bool {
+  ghost zero = { false };
+  ghost model = { specs.number 0 };
+  fn zeros_are_valid() {}
+}
+
+// Zero bytes are `'\0'`. Contracts see a `char` as its number.
+impl Zeroable for char { ghost always_returns = { specs.always }; }
+impl ZeroBytes for char {
+  ghost zero = { 0 };
+  ghost model = { specs.number 0 };
+  fn zeros_are_valid() {}
+}
+
+// This has no bytes, and only one value.
+impl Zeroable for () { ghost always_returns = { specs.always }; }
+impl ZeroBytes for () {
+  ghost zero = { tt };
   ghost model = { specs.number 0 };
   fn zeros_are_valid() {}
 }
@@ -443,6 +468,26 @@ impl<T> ZeroBytes for *mut T {
   fn zeros_are_valid() {}
 }
 
+// These have no bytes, so there is nothing to be wrong. `PhantomData` holds no `T`,
+// so `T` needs no bound.
+impl<T> Zeroable for PhantomData<T> { ghost always_returns = { specs.always }; }
+impl<T> ZeroBytes for PhantomData<T> {
+  ghost zero = { record {} };
+  ghost model = { specs.variant 0 [] };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+  }
+}
+
+impl Zeroable for PhantomPinned { ghost always_returns = { specs.always }; }
+impl ZeroBytes for PhantomPinned {
+  ghost zero = { record {} };
+  ghost model = { specs.variant 0 [] };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+  }
+}
+
 // Room for a `T`, which may hold any bytes. So `T` needs no bound.
 impl<T> Zeroable for MaybeUninit<T> { ghost always_returns = { specs.always }; }
 impl<T> ZeroBytes for MaybeUninit<T> {
@@ -454,9 +499,6 @@ impl<T> ZeroBytes for MaybeUninit<T> {
 }
 
  /* 
- impl Zeroable for () {}
- impl Zeroable for bool {}
- impl Zeroable for char {}
  impl Zeroable for u8 {}
  impl Zeroable for i8 {}
  impl Zeroable for u16 {}
@@ -470,9 +512,6 @@ impl<T> ZeroBytes for MaybeUninit<T> {
  impl Zeroable for i128 {}
  impl Zeroable for f32 {}
  impl Zeroable for f64 {}
-
- impl<T> Zeroable for PhantomData<T> {}
- impl Zeroable for PhantomPinned {}
 
 mod atomic_impls {
   use super::Zeroable;
