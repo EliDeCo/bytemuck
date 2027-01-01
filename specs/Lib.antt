@@ -1,5 +1,32 @@
 -- Copyright 2026 maraca contributors
 -- SPDX-License-Identifier: Apache-2.0
 
--- Specifications for this seed.
-pub from Rattle.core.specs.int use SomeIf, Fits
+-- The words that this seed's contracts use.
+from Rattle.core.specs use Ends, Name, ThisCall, zeros_as
+from RattleDenotation.Operations use Builtin
+from RattleDescriptions.Calls use panic
+from RattleDescriptions.Mode use panics_only_if
+from RattleLanguage.Types use Declarations
+from RattleOwnership.Formula use Formula, ◌⋆◌
+from RattleOwnership.Formula.Binders use ftruth
+from std.Logic use Lift
+from std.Path use ◌≡◌
+
+-- `specs.Model` and `specs.number`, for impls.
+pub from Rattle.core.specs use Model
+pub from RattleOwnership.Model use number
+
+-- Two promises: a contract sees the model `m` as the value `zero`, and bytes that are all 0 are a valid `T`
+-- with that model. The second is what `core::mem::zeroed` requires.
+abbrev pub zeros_mean {𝓁} : ⦃D : Declarations⦄ → {Value : Type 0}
+    → Name {𝓁} → (decode : Ends → Model → Value) → (m : Model) → (zero : Value) → Formula {𝓁}
+zeros_mean T decode m zero = ftruth ((ends : Ends) → decode ends m ≡ zero) ⋆ zeros_as T m
+
+-- A function always returns, and never panics.
+pub record AlwaysReturns {κ} (total_if : ThisCall → Type κ) (allows : ThisCall → Builtin → Type κ) : Type κ where
+  pub returns : (call : ThisCall) → total_if call
+  pub never_panics : (call : ThisCall) → allows call panic → ⊥
+
+-- The proof of that, for any function marked `#[total]`.
+abbrev pub always {κ} : AlwaysReturns {κ} (λ _. Unit {κ}) (λ _. panics_only_if (Lift {0, κ} ⊥))
+always = record { returns = λ _. tt; never_panics = λ _ impossible. absurd impossible.lower }

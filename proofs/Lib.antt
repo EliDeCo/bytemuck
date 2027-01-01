@@ -2,4 +2,95 @@
 -- SPDX-License-Identifier: Apache-2.0
 
 -- Proofs for this seed.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.bytemuck.crate.needs {𝓁} as needs
+from Rattle.bytemuck.specs use zeros_mean
+from Rattle.core.specs.Unsafe.Zeroed {𝓁} use zeros
+from RattleAssertions.Assertion {𝓁} use Resources, emp, ◌⊢◌
+from RattleAssertions.Quantifiers use truth
+from RattleIntegers.Integer use pos
+from RattleLanguage.Layout use Layout
+from RattleLanguage.Layout.Scalars use int_layout
+from RattleLanguage.Options use bind
+from RattleLanguage.Syntax use IntTy, Ty
+from RattleLanguage.Value use Value, from_bits
+from RattleOwnership.Builtin {𝓁} use HasBuiltins
+from RattleOwnership.Ends use Ends
+from RattleOwnership.Meaning {𝓁} use mean
+from RattleOwnership.Model use nil, number, pair
+from RattleOwnership.Setting {𝓁} use
+    Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
+from RattleOwnership.Source {𝓁} use unsigned_source
+from RattleOwnership.Values use int_type, layout_for
+from RattleSep.Places.Typing use layout_is
+from RattleSep.Statements.Effects {𝓁} use zero_is_read
+from RattleSpecs.Contract {𝓁} use the_logic
+from RattleSpecs.Proofs.SepAssertion {𝓁} use add_emp, alone, comm, first, itself, mono, second, ◌⨾◌
+from RattleSpecs.Proofs.SepObtaining use obtain
+from RattleSpecs.Proofs.SepQuantifiers use choosing, give
+from RattleSpecs.Proofs.SepScript {𝓁} use begin, by, entailed, finish, have, ◌>>=◌, ◌>>◌
+from RattleTypes.Builtin.Owned {𝓁} use scalar_in
+from RattleTypes.Observing use observed_mono
+from RattleTyping.Entry {𝓁} use Entry
+from std.List use [], ◌∷◌
+from std.Option use some
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
+  -- ---- `Zeroable::zeroed`, once for every type
+
+  -- The call of `Self::zeros_are_valid()` takes nothing, and hands over the promise.
+  pub zeroable-Zeroable-zeroed-zeros_are_valid* :
+      (e : Entry needs.zeroable-Zeroable-zeroed-subject)
+      → needs.zeroable-Zeroable-zeroed-zeros_are_valid*-goal e
+  zeroable-Zeroable-zeroed-zeros_are_valid* _ _ _ _ _ _ _ = record {
+    kept = emp;
+    gives = λ _ _. entailed (mono itself (second _ ⨾ alone));
+    takes = λ _ _ _ _.
+        entailed (mono itself (choosing _ nil (mono (observed_mono λ _ _. (tt, tt)) (first _))));
+  }
+
+  -- The call of `core::mem::zeroed()` takes the half about bytes. The other half says what the result is.
+  pub zeroable-Zeroable-zeroed-zeroed* :
+      (e : Entry needs.zeroable-Zeroable-zeroed-subject) → needs.zeroable-Zeroable-zeroed-zeroed*-goal e
+  zeroable-Zeroable-zeroed-zeroed* e _ _ _ _ _ _ =
+      let T = e.generics.Self in
+      let it = e.generics.Self-ZeroBytes in
+      record {
+        kept = truth ((ends : Ends) → T.decode ends it.model ≡ it.zero);
+        gives = λ _ _. entailed (mono itself (second _ ⨾ comm _ _));
+        takes = λ _ _ _ _. by do
+          begin [ "alive", "known", "is_model", "is_zero" ]
+          is_model ← obtain "is_model" itself
+          is_zero ← obtain "is_zero" itself
+          have [] [ "rest" ] itself
+          finish [ "alive", "known", "rest" ]
+              (mono itself (choosing _ nil
+                (mono (observed_mono λ π _. (ap (T.decode π) is_model ∙ is_zero π, tt)) itself)));
+      }
+
+  -- ---- `u64`
+
+  -- Eight bytes that are 0 are read as the `u64` 0.
+  zeros_are_a_u64 : let T = unsigned_source IntTy.u64 in emp ⊢ mean (zeros_mean T.name T.decode (number 0) 0)
+  zeros_are_a_u64 =
+      let target = S.declarations.target in
+      let reads_zero : (layout_for (int_type IntTy.u64)).decode zeros ≡ some (Value.int IntTy.u64 (pos 0)) =
+        ap (λ (l : Layout). l.decode zeros)
+          (layout_is (int_type IntTy.u64) (int_layout target IntTy.u64) refl)
+        ∙ λ i. bind (zero_is_read target.endianness IntTy.u64 i)
+            λ bits. some (Value.int IntTy.u64 (from_bits IntTy.u64 bits)) in
+      add_emp ⨾ mono (give λ _. refl) (choosing _ (_, reads_zero) (scalar_in (Ty.int IntTy.u64) _))
+
+  pub zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (
+        mono itself (choosing _ (pair nil nil)
+          (mono (observed_mono λ _ _. (refl, tt)) (mono zeros_are_a_u64 itself))));
+  }
