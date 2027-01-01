@@ -13,8 +13,8 @@ pub trait ZeroBytes {
   /// The same value, as the memory logic sees it.
   ghost model: { specs.Model };
 
-  /// Does nothing. Its proof shows that zero bytes are a valid value, and that
-  /// the value is `zero`.
+  /// Does nothing when it runs. Its proof shows that zero bytes are a valid
+  /// value, as many times as a caller needs, and that the value is `zero`.
   fn zeros_are_valid()
     ensures* { specs.zeros_mean Self-name Self-decode model zero };
 }
@@ -26,7 +26,8 @@ pub trait ZeroBytes {
 /// [Default](core::default::Default) value of the type.
 ///
 /// To implement this, prove [`ZeroBytes`] for the type, and give
-/// `always_returns` as `specs.always`.
+/// `always_returns` as `specs.always`. For a generic type with the one bound
+/// `T: Zeroable`, give `specs.always_if T-Zeroable.always_returns`.
 pub trait Zeroable: ZeroBytes {
   /// `zeros_are_valid` has to return, and can't panic. Otherwise a body such as
   /// `loop {}` would avoid the proof, since it never has to keep its promise.
@@ -47,12 +48,24 @@ pub trait Zeroable: ZeroBytes {
   }
 }
 
-// Only `u64` for now, to get one type working.
+// Only `u64` and arrays for now.
 impl Zeroable for u64 { ghost always_returns = { specs.always }; }
 impl ZeroBytes for u64 {
   ghost zero = { 0 };
   ghost model = { specs.number 0 };
   fn zeros_are_valid() {}
+}
+
+// One impl for every `N`, and for every `T` that is `Zeroable`.
+impl<T: Zeroable, const N: usize> Zeroable for [T; N] {
+  ghost always_returns = { specs.always_if T-Zeroable.always_returns };
+}
+impl<T: Zeroable, const N: usize> ZeroBytes for [T; N] {
+  ghost zero = { specs.replicate N T-ZeroBytes.zero };
+  ghost model = { specs.listed (specs.replicate N T-ZeroBytes.model) };
+  fn zeros_are_valid() {
+    T::zeros_are_valid()
+  }
 }
 
  /* 

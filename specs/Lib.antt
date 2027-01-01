@@ -2,25 +2,36 @@
 -- SPDX-License-Identifier: Apache-2.0
 
 -- The words that this seed's contracts use.
+from Prim.Native.Nat use suc, zero, ℕ
 from Rattle.core.specs use Ends, Name, ThisCall, zeros_as
 from RattleDenotation.Operations use Builtin
 from RattleDescriptions.Calls use panic
 from RattleDescriptions.Mode use panics_only_if
 from RattleLanguage.Types use Declarations
-from RattleOwnership.Formula use Formula, ◌⋆◌
-from RattleOwnership.Formula.Binders use ftruth
-from std.Logic use Lift
+from RattleOwnership.Formula use Formula, ftrue, ◌⋆◌
+from RattleOwnership.Formula.Binders use fall, ftruth
+from RattleOwnership.Name use concrete_of
+from RattleOwnership.Values use HasLayout
+from std.Logic use Lift, inl, inr, ◌⊎◌
 from std.Path use ◌≡◌
 
--- `specs.Model` and `specs.number`, for impls.
+-- `specs.Model` and the rest, for impls.
 pub from Rattle.core.specs use Model
-pub from RattleOwnership.Model use number
+pub from RattleOwnership.Model use listed, number
+pub from native.List use replicate
 
--- Two promises: a contract sees the model `m` as the value `zero`, and bytes that are all 0 are a valid `T`
--- with that model. The second is what `core::mem::zeroed` requires.
+-- So many of the same.
+abbrev pub copies {𝓁} : ℕ → Formula {𝓁} → Formula {𝓁}
+copies zero P = ftrue
+copies (suc n) P = P ⋆ copies n P
+
+-- Two promises: a contract sees the model `m` as `value`, and bytes that are all 0 are a valid `T`
+-- with that model, for as many values as the caller asks, if a `T` fits in memory.
 abbrev pub zeros_mean {𝓁} : ⦃D : Declarations⦄ → {Value : Type 0}
-    → Name {𝓁} → (decode : Ends → Model → Value) → (m : Model) → (zero : Value) → Formula {𝓁}
-zeros_mean T decode m zero = ftruth ((ends : Ends) → decode ends m ≡ zero) ⋆ zeros_as T m
+    → Name {𝓁} → (decode : Ends → Model → Value) → (m : Model) → (value : Value) → Formula {𝓁}
+zeros_mean T decode m value =
+    ftruth ((ends : Ends) → decode ends m ≡ value)
+    ⋆ fall (ℕ × HasLayout (concrete_of T)) λ z. copies z.0 (zeros_as T m)
 
 -- A function always returns, and never panics.
 pub record AlwaysReturns {κ} (total_if : ThisCall → Type κ) (allows : ThisCall → Builtin → Type κ) : Type κ where
@@ -30,3 +41,19 @@ pub record AlwaysReturns {κ} (total_if : ThisCall → Type κ) (allows : ThisCa
 -- The proof of that, for any function marked `#[total]`.
 abbrev pub always {κ} : AlwaysReturns {κ} (λ _. Unit {κ}) (λ _. panics_only_if (Lift {0, κ} ⊥))
 always = record { returns = λ _. tt; never_panics = λ _ impossible. absurd impossible.lower }
+
+-- The same, for a generic type whose one bound is `T: Zeroable`.
+abbrev pub always_if {κ} : {total_if : ThisCall → Type κ} {allows : ThisCall → Builtin → Type κ}
+    → AlwaysReturns total_if allows
+    → let Never = Lift {0, κ} ⊥ in
+      AlwaysReturns {κ} (λ call. (total_if call × Unit {κ}) × (Unit {κ} × Unit {κ}))
+        (λ call. panics_only_if ((allows call panic ⊎ Never) ⊎ Never ⊎ Never))
+always_if it = record {
+  returns = λ call. ((it.returns call, tt), (tt, tt));
+  never_panics = λ call. elim [
+    | inl (inl cause) ↦ it.never_panics call cause
+    | inl (inr never) ↦ absurd never.lower
+    | inr (inl never) ↦ absurd never.lower
+    | inr (inr never) ↦ absurd never.lower
+  ];
+}

@@ -4,9 +4,11 @@
 -- What each function knows and owns between its calls.
 from RattleGenerated.Prelude use ThisTarget, ⊤
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Rattle.bytemuck.contracts {𝓁} use zeroable-Zeroable-zeroed-contract
+from Rattle.bytemuck.contracts {𝓁} use
+    zeroable-Zeroable-zeroed-contract, zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-contract
 from Rattle.bytemuck.crate.given {𝓁} use
-    zeroable-Zeroable-zeroed-given, zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-given
+    zeroable-Zeroable-zeroed-given, zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-given
 from Rattle.bytemuck.specs use zeros_mean
 from RattleChecker.Starred {𝓁} use RestAfterCall
 from RattleLanguage.Types use Declarations
@@ -38,3 +40,18 @@ zeroable-Zeroable-zeroed-zeroed*-rest _ _ _ = ftrue
 abbrev pub zeroable-impl-ZeroBytes-for-u64-zeros_are_valid :
     zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-given
 zeroable-impl-ZeroBytes-for-u64-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `[T; N]`
+
+abbrev pub zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+-- After `T::zeros_are_valid()`, it owns what that promised.
+abbrev pub zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    zeros_mean g.T.name g.T.decode g.T-ZeroBytes.model g.T-ZeroBytes.zero

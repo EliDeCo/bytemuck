@@ -4,42 +4,152 @@
 -- Proofs for this seed.
 from RattleGenerated.Prelude use ThisTarget
 mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌
 use Rattle.bytemuck.crate.needs {𝓁} as needs
-from Rattle.bytemuck.specs use zeros_mean
-from Rattle.core.specs.Unsafe.Zeroed {𝓁} use zeros
-from RattleAssertions.Assertion {𝓁} use Resources, emp, ◌⊢◌
-from RattleAssertions.Quantifiers use truth
+from Rattle.bytemuck.specs use copies, zeros_mean
+from Rattle.core.specs.Lemmas.Unsafe.Slices {𝓁} use slices_used
+from Rattle.core.specs.Unsafe.Zeroed {𝓁} use zeros, zeros_as
+from RattleAssertions.Assertion {𝓁} use Resources, emp, ◌∗◌, ◌⊢◌
+from RattleAssertions.Quantifiers use exists, truth
 from RattleIntegers.Integer use pos
-from RattleLanguage.Layout use Layout
+from RattleLanguage.Layout use Layout, layout_of
 from RattleLanguage.Layout.Scalars use int_layout
-from RattleLanguage.Options use bind
+from RattleLanguage.Layout.Shapes use decode_fields, elements
+from RattleLanguage.Options use bind, is_some
 from RattleLanguage.Syntax use IntTy, Ty
-from RattleLanguage.Value use Value, from_bits
+from RattleLanguage.Types use Concrete, array_of
+from RattleLanguage.Value use Value, aggregate, from_bits, next_value, to_values
 from RattleOwnership.Builtin {𝓁} use HasBuiltins
 from RattleOwnership.Ends use Ends
-from RattleOwnership.Meaning {𝓁} use mean
-from RattleOwnership.Model use nil, number, pair
+from RattleOwnership.Formula {𝓁} use Formula
+from RattleOwnership.Meaning {𝓁} use mean, own
+from RattleOwnership.Model use Model, listed, nil, number, pair
+from RattleOwnership.Name {𝓁} use Name, concrete_of
+from RattleOwnership.References use decode_list
 from RattleOwnership.Setting {𝓁} use
     Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
-from RattleOwnership.Source {𝓁} use unsigned_source
-from RattleOwnership.Values use int_type, layout_for
-from RattleSep.Places.Typing use layout_is
+from RattleOwnership.Slice {𝓁} use Array
+from RattleOwnership.Source {𝓁} use SourceType, unsigned_source
+from RattleOwnership.Values use HasLayout, int_type, layout_for
+from RattleSep.Places.Arrays {𝓁} use array_size, array_within, element_layout
+from RattleSep.Places.Offsets {𝓁} use array_is
+from RattleSep.Places.Typing use has_layout_if, is_layout_for, layout_is
 from RattleSep.Statements.Effects {𝓁} use zero_is_read
 from RattleSpecs.Contract {𝓁} use the_logic
-from RattleSpecs.Proofs.SepAssertion {𝓁} use add_emp, alone, comm, first, itself, mono, second, ◌⨾◌
+from RattleSpecs.Proofs.SepAssertion {𝓁} use
+    add_emp, alone, along, assoc', comm, first, forget, itself, mono, second, ◌⨾◌
 from RattleSpecs.Proofs.SepObtaining use obtain
-from RattleSpecs.Proofs.SepQuantifiers use choosing, give
+from RattleSpecs.Proofs.SepQuantifiers use choosing, for_all, for_each, for_each_beside, give, picking
 from RattleSpecs.Proofs.SepScript {𝓁} use begin, by, entailed, finish, have, ◌>>=◌, ◌>>◌
 from RattleTypes.Builtin.Owned {𝓁} use scalar_in
 from RattleTypes.Observing use observed_mono
+from RattleTypes.Slice {𝓁} use HasSlices
+from RattleTypes.Slice.Arrays {𝓁} use array_in, own_elements
 from RattleTyping.Entry {𝓁} use Entry
-from std.List use [], ◌∷◌
-from std.Option use some
+from native.List use length-replicate, replicate
+from std.Bool use false, true
+from std.List use List, [], ◌∷◌
+from std.Option use none, some
 from std.Path use ap, refl, ◌∙◌, ◌≡◌
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
+mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ where
+  -- `HasLayout c` says that `c` fits in memory.
+  has_layout : (c : Concrete) → is_some (layout_of S.declarations c) ≡ true → HasLayout c
+  has_layout c h =
+      (elim (layout_of S.declarations c)
+          as (λ o. layout_of S.declarations c ≡ o → is_some o ≡ true → HasLayout c) [
+            | some layout ↦ λ e _. has_layout_if c layout e
+            | none ↦ λ _ clash. absurd (let no : false ≡ true = clash in cc only no)
+          ])
+        refl h
+
+  -- ---- Copies of a promise
+
+  -- `a + b` copies are `a` copies and `b` copies.
+  split : (P : Formula) (a b : ℕ) → mean (copies (a + b) P) ⊢ mean (copies a P) ∗ mean (copies b P)
+  split P zero b = along {x = 0 + b} {y = b} (λ i. mean (copies i P)) omega ⨾ add_emp
+  split P (suc a) b =
+      along {x = suc a + b} {y = suc (a + b)} (λ i. mean (copies i P)) omega
+      ⨾ mono itself (split P a b)
+      ⨾ assoc' _ _ _
+
+  -- If `n` copies of P make one Q, then `k * n` copies make `k`.
+  repeated : {P Q : Formula} → (n k : ℕ) → (mean (copies n P) ⊢ mean Q)
+      → mean (copies (k * n) P) ⊢ mean (copies k Q)
+  repeated n zero one = forget
+  repeated {P} n (suc k) one =
+      let e : suc k * n ≡ n + k * n = grind in
+      along (λ i. mean (copies i P)) e ⨾ split P n (k * n) ⨾ mono one (repeated n k one)
+
+  -- What costs nothing can be had any number of times.
+  free : {P : Formula} (n : ℕ) → emp ⊢ mean P → emp ⊢ mean (copies n P)
+  free zero one = itself
+  free (suc n) one = add_emp ⨾ mono one (free n one)
+
+  -- If a contract sees each element as `value`, it sees the array as `n` of them.
+  decode_same : {A : Type 0} (decode : Ends → Model → A) (π : Ends) (m : Model) (value : A) (n : ℕ)
+      → decode π m ≡ value
+      → decode_list decode π (listed (replicate n m)) ≡ replicate n value
+  unfolding replicate
+  decode_same _ _ _ _ zero _ = refl
+  decode_same decode π m value (suc n) e = λ i. e i ∷ decode_same decode π m value n e i
+
 mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
+  mod _ ⦃A : HasSlices⦄ (T : Name) (m : Model) where
+    -- Zeros are read as `count` elements, one after another, and we own each.
+    each_zero : (count start : ℕ)
+        → mean (copies count (zeros_as T m))
+          ⊢ exists λ (z : (vs : List Value)
+              × (decode_fields (elements (layout_for (concrete_of T)) start count) zeros
+                ≡ some (to_values vs))).
+            own_elements T (replicate count m) z.0
+    unfolding replicate
+    each_zero zero start = choosing _ ([], refl) itself
+    each_zero (suc count) start =
+        mono itself (each_zero count _)
+        ⨾ for_each_beside _ _ λ v.
+          comm _ _
+          ⨾ for_each_beside _ _ λ vs.
+            comm _ _
+            ⨾ choosing _
+                (v.0 ∷ vs.0, λ i. bind (v.1 i) λ a. bind (vs.1 i) λ b. some (next_value a b)) itself
+
+    -- So zeros are read as the array, if it fits in memory.
+    zeros_are_an_array : (count : ℕ)
+        → HasLayout (array_of (concrete_of T) count)
+        → mean (copies count (zeros_as T m))
+          ⊢ mean (zeros_as (Array T count) (listed (replicate count m)))
+    zeros_are_an_array count h =
+        let c = array_of (concrete_of T) count in
+        let D = S.declarations in
+        let is = layout_is c _ (
+          array_within D.limits.max_type_depth (concrete_of T) (layout_for (concrete_of T)) count
+            (array_is h).0 (omega only ((is_layout_for h).small, (array_size S.valid_target h).0))) in
+        each_zero count 0
+        ⨾ for_each λ z.
+          choosing _
+            (aggregate c 0 (to_values z.0),
+              ap (λ (l : Layout). l.decode zeros) is ∙ λ i. bind (z.1 i) λ vs. some (aggregate c 0 vs))
+            (array_in T (replicate count m) z.0
+              ⨾ along
+                  (λ n. own (Array T n) (listed (replicate count m))
+                    (aggregate (array_of (concrete_of T) n) 0 (to_values z.0)))
+                  (length-replicate count m))
+
+  -- The promise for `T` gives the promise for `[T; count]`: for `k` arrays, ask for `k * count` elements.
+  arrays_of_zeros : ⦃A : HasSlices⦄ (T : SourceType) (m : Model) (value : T.Value) (count : ℕ)
+      → mean (zeros_mean T.name T.decode m value)
+        ⊢ mean (zeros_mean (Array T.name count) (decode_list T.decode)
+            (listed (replicate count m)) (replicate count value))
+  arrays_of_zeros T m value count =
+      mono
+        (for_each λ same. give λ π. decode_same T.decode π m value count (same π))
+        (for_all λ z.
+          picking _ (z.0 * count, element_layout z.1)
+          ⨾ repeated count z.0 (zeros_are_an_array T.name m count z.1))
+
   -- ---- `Zeroable::zeroed`, once for every type
 
   -- The call of `Self::zeros_are_valid()` takes nothing, and hands over the promise.
@@ -53,15 +163,18 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
         entailed (mono itself (choosing _ nil (mono (observed_mono λ _ _. (tt, tt)) (first _))));
   }
 
-  -- The call of `core::mem::zeroed()` takes the half about bytes. The other half says what the result is.
+  -- The call of `core::mem::zeroed()` asks for one value. It may, since a function only starts if its result
+  -- fits in memory (`e.starts`). The other half of the promise says what the result is.
   pub zeroable-Zeroable-zeroed-zeroed* :
       (e : Entry needs.zeroable-Zeroable-zeroed-subject) → needs.zeroable-Zeroable-zeroed-zeroed*-goal e
   zeroable-Zeroable-zeroed-zeroed* e _ _ _ _ _ _ =
       let T = e.generics.Self in
       let it = e.generics.Self-ZeroBytes in
+      let fits : HasLayout (concrete_of T.name) = has_layout _ (grind only e.starts) in
       record {
         kept = truth ((ends : Ends) → T.decode ends it.model ≡ it.zero);
-        gives = λ _ _. entailed (mono itself (second _ ⨾ comm _ _));
+        gives = λ _ _. entailed (mono itself (
+            second _ ⨾ comm _ _ ⨾ mono (picking _ (1, fits) ⨾ first _) itself));
         takes = λ _ _ _ _. by do
           begin [ "alive", "known", "is_model", "is_zero" ]
           is_model ← obtain "is_model" itself
@@ -83,7 +196,8 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
           (layout_is (int_type IntTy.u64) (int_layout target IntTy.u64) refl)
         ∙ λ i. bind (zero_is_read target.endianness IntTy.u64 i)
             λ bits. some (Value.int IntTy.u64 (from_bits IntTy.u64 bits)) in
-      add_emp ⨾ mono (give λ _. refl) (choosing _ (_, reads_zero) (scalar_in (Ty.int IntTy.u64) _))
+      add_emp ⨾ mono (give λ _. refl)
+        (for_all λ z. free z.0 (choosing _ (_, reads_zero) (scalar_in (Ty.int IntTy.u64) _)))
 
   pub zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-returns* :
       (e : Entry needs.zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-subject)
@@ -94,3 +208,30 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
         mono itself (choosing _ (pair nil nil)
           (mono (observed_mono λ _ _. (refl, tt)) (mono zeros_are_a_u64 itself))));
   }
+
+  -- ---- `[T; N]`
+
+  pub zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-zeros_are_valid* _ _ _ _ _ _ _ = record {
+    kept = emp;
+    gives = λ _ _. entailed (mono itself (second _ ⨾ alone));
+    takes = λ _ _ _ _.
+        entailed (mono itself (choosing _ nil (mono (observed_mono λ _ _. (tt, tt)) (first _))));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-returns* e _ _ =
+      let instance slices : HasSlices = slices_used e.basics e.budget.callees
+        needs.zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-subject.uses e.uses_hold refl in
+      let it = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (
+            mono itself (choosing _ (pair nil nil)
+              (mono (observed_mono λ _ _. (refl, tt))
+                (mono (arrays_of_zeros it.T it.T-ZeroBytes.model it.T-ZeroBytes.zero it.N) itself))));
+      }
