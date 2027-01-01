@@ -6,7 +6,7 @@ from RattleGenerated.Prelude use ThisTarget, ⊤
 mod Lemmas {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
 use Rattle.core.contracts {𝓁} as core
-from Rattle.bytemuck.specs use copies, zeros_mean
+from Rattle.bytemuck.specs use copies, null, pointer_model, zeros_mean
 from Rattle.core.specs.Lemmas.Objects.Tails.Structs use IsStruct, is_struct
 from Rattle.core.specs.Lemmas.Unsafe.Slices {𝓁} use from_fields
 from Rattle.core.specs.Unsafe.Zeroed {𝓁} use zeros, zeros_as
@@ -26,7 +26,7 @@ from RattleLanguage.Layout.Shapes use
     Field, decode_aggregate, decode_fields, index_of_tag, read_variant
 from RattleLanguage.Options use all, any, bind
 from RattleLanguage.Proofs.Copying use copies_lose
-from RattleLanguage.Syntax use IntTy, Repr, TypeDefinition, default_repr
+from RattleLanguage.Syntax use IntTy, Repr, Ty, TypeDefinition, default_repr
 from RattleLanguage.Target use Endianness, big_endian, little_endian
 from RattleLanguage.Types use Concrete, Declarations, GenericArgs, instance_of
 from RattleLanguage.Value use Value, Values, aggregate, next_value, no_values, to_values
@@ -44,7 +44,7 @@ from RattleOwnership.Observations.Observing use observed
 from RattleOwnership.Setting {𝓁} use
     Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
 from RattleOwnership.Slice {𝓁} use Array
-from RattleOwnership.Source {𝓁} use SourceType, unsigned_source
+from RattleOwnership.Source {𝓁} use SourceType, pointer_source, unsigned_source
 from RattleOwnership.Values use HasLayout, layout_for, or_else
 from RattleSep.Places.Aggregates use arranged
 from RattleSep.Places.Typing use
@@ -85,6 +85,10 @@ field T m value = record { type = T; model = m; zero = value }
 abbrev pub a_u64 : ZeroField
 a_u64 = field (unsigned_source IntTy.u64) (number 0) 0
 
+-- `*const T` and `*mut T`, for any `T`.
+abbrev pub a_pointer : ZeroField
+a_pointer = field (pointer_source Ty.raw_pointer) (pointer_model null) null
+
 abbrev pub an_array : (F : ZeroField) (count : ℕ) → ZeroField
 an_array F count = record {
   type = record {
@@ -121,6 +125,9 @@ mod _ ⦃D : Declarations⦄ where
 
   abbrev pub an_atomic_u64 : ZeroField
   an_atomic_u64 = field (core.sync-atomic-plain-Atomic-source D a_u64.type) (number 0) tt
+
+  abbrev pub an_atomic_ptr : ZeroField
+  an_atomic_ptr = field (core.sync-atomic-plain-Atomic-source D a_pointer.type) (number 0) tt
 
   -- F is a number type.
   abbrev pub a_simd : (F : ZeroField) (count : ℕ) → ZeroField

@@ -18,8 +18,9 @@ from std.Path use ◌≡◌
 
 -- `specs.Model` and the rest, for impls.
 pub from Rattle.core.specs use Model
+pub from RattleDenotation.Intrinsics use null
 pub from RattleOwnership.Model use listed, number
-pub from RattleOwnership.References use variant
+pub from RattleOwnership.References use pointer_model, variant
 pub from native.List use replicate
 
 -- So many of the same.

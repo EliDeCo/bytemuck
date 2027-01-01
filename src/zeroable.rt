@@ -3,7 +3,7 @@ use core::cell::{Cell, UnsafeCell};
 use core::cmp::Reverse;
 use core::mem::{ManuallyDrop, MaybeUninit};
 use core::simd::{LaneCount, Simd, SupportedLaneCount};
-use core::sync::atomic::AtomicU64;
+use core::sync::atomic::{AtomicPtr, AtomicU64};
 
 /// The proof that bytes that are all 0 are a valid value of this type.
 ///
@@ -56,7 +56,7 @@ pub trait Zeroable: ZeroBytes {
   }
 }
 
-// Only `u64`, arrays, tuples, vectors of `u64`, and structs with one field for now.
+// Only `u64`, raw pointers, arrays, tuples, vectors of `u64`, and structs with one field for now.
 impl Zeroable for u64 { ghost always_returns = { specs.always }; }
 impl ZeroBytes for u64 {
   ghost zero = { 0 };
@@ -397,6 +397,17 @@ impl ZeroBytes for AtomicU64 {
   }
 }
 
+// As for `*mut T`, zero is the null pointer, and `T` needs no bound.
+impl<T> Zeroable for AtomicPtr<T> { ghost always_returns = { specs.always }; }
+impl<T> ZeroBytes for AtomicPtr<T> {
+  ghost zero = { tt };
+  ghost model = { specs.number 0 };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    core::mem::size_of::<UnsafeCell<*mut T>>();
+  }
+}
+
 // One impl for every number of lanes that `Simd` can have, but only for `u64`. Each
 // number type needs its own, since `T: SimdElement` doesn't tell a proof that `T`
 // is a number, or that its `clone` always returns.
@@ -415,6 +426,21 @@ where
   fn zeros_are_valid() {
     core::mem::size_of::<Self>();
   }
+}
+
+// Zero is the null pointer. A raw pointer owns nothing, so `T` needs no bound.
+impl<T> Zeroable for *const T { ghost always_returns = { specs.always }; }
+impl<T> ZeroBytes for *const T {
+  ghost zero = { specs.null };
+  ghost model = { specs.pointer_model specs.null };
+  fn zeros_are_valid() {}
+}
+
+impl<T> Zeroable for *mut T { ghost always_returns = { specs.always }; }
+impl<T> ZeroBytes for *mut T {
+  ghost zero = { specs.null };
+  ghost model = { specs.pointer_model specs.null };
+  fn zeros_are_valid() {}
 }
 
 // Room for a `T`, which may hold any bytes. So `T` needs no bound.
@@ -445,9 +471,6 @@ impl<T> ZeroBytes for MaybeUninit<T> {
  impl Zeroable for f32 {}
  impl Zeroable for f64 {}
 
- impl<T> Zeroable for *mut T {}
- impl<T> Zeroable for *const T {}
-
  impl<T> Zeroable for PhantomData<T> {}
  impl Zeroable for PhantomPinned {}
 
@@ -468,14 +491,5 @@ mod atomic_impls {
 
    impl Zeroable for core::sync::atomic::AtomicUsize {}
    impl Zeroable for core::sync::atomic::AtomicIsize {}
-
-   impl<T> Zeroable for core::sync::atomic::AtomicPtr<T> {}
-}
-
-impl<T, const N: usize> Zeroable for core::simd::Simd<T, N>
-where
-  T: core::simd::SimdElement + Zeroable,
-  core::simd::LaneCount<N>: core::simd::SupportedLaneCount,
-{
 }
 */

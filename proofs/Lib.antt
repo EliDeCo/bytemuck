@@ -8,13 +8,14 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌
 use Rattle.bytemuck.crate.invariants {𝓁} as invariants
 use Rattle.bytemuck.crate.needs {𝓁} as needs
 use Rattle.core.contracts {𝓁} as core
-from Rattle.bytemuck.specs use copies, zeros_mean
+from Rattle.bytemuck.specs use copies, null, pointer_model, zeros_mean
 from Rattle.bytemuck.specs.Lemmas {𝓁} use
     ReadsZeros, a_tuple, each_copy, field, free, making_promise, next_promise, struct_reads_each, struct_returns
 from Rattle.core.specs.Lemmas.Numbers.Simd use map-replicate
 from Rattle.core.specs.Lemmas.Objects.Tails.Structs use IsStruct, is_struct
 from Rattle.core.specs.Lemmas.Unsafe.Slices {𝓁} use slices_used
 from Rattle.core.specs.Unsafe.Zeroed {𝓁} use zeros, zeros_as
+from Rattle.core.specs.Threads.PlainAtomic {𝓁} use IsAScalar
 from RattleAssertions.Assertion {𝓁} use Resources, emp, ◌∗◌, ◌⊢◌
 from RattleAssertions.Quantifiers use exists, truth
 from RattleChecker.Starred {𝓁} use CallExchange
@@ -22,12 +23,14 @@ from RattleDescriptions.Tuple {𝓁} use tuple_type
 from RattleDescriptions.Derived {𝓁} use arguments_of
 from RattleGenerated.Logic.Types.Forms {𝓁} use no_layout
 from RattleIntegers.Integer use pos
+from RattleLanguage.Bytes use read_number, read_provenance
 from RattleLanguage.Layout use Layout, if_small, is_vector, layout_of, layout_within
-from RattleLanguage.Layout.Scalars use int_layout
+from RattleLanguage.Layout.Scalars use int_layout, pointer_layout
 from RattleLanguage.Layout.Shapes use Shape, aggregate_layout, array_shape, decode_fields, elements
 from RattleLanguage.Options use bind, is_some, only_if
 from RattleLanguage.Proofs.Options use bind_found, only_if_found
 from RattleLanguage.Syntax use IntTy, Ty
+from RattleLanguage.Target use Endianness, PointerSize, big_endian, bits32, bits64, little_endian
 from RattleLanguage.Types use Concrete, array_of, maybe_uninit_of, scalar, simd_of
 from RattleLanguage.Value use Value, aggregate, from_bits, next_value, no_values, to_values
 from RattleOwnership.Builtin {𝓁} use HasBuiltins, Scalar
@@ -42,7 +45,7 @@ from RattleOwnership.References use decode_list, scalar_model
 from RattleOwnership.Setting {𝓁} use
     Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
 from RattleOwnership.Slice {𝓁} use Array
-from RattleOwnership.Source {𝓁} use SourceType, unsigned_source
+from RattleOwnership.Source {𝓁} use SourceType, pointer_source, unsigned_source
 from RattleOwnership.Stored.Setting {𝓁} use Defines
 from RattleOwnership.Values use HasLayout, int_type, layout_for
 from RattleSep.Places.Arrays {𝓁} use array_size, array_within, element_layout
@@ -66,9 +69,11 @@ from RattleTypes.Observing use observed_mono
 from RattleTypes.Slice {𝓁} use HasSlices
 from RattleTypes.Slice.Arrays {𝓁} use array_in, own_elements
 from RattleTypes.Rules.Ownership {𝓁} use pack
-from RattleTyping.Entry {𝓁} use Entry
+from RattleTyping.Entry {𝓁} use Entry, Subject
 from RattleTyping.Givens {𝓁} use use_among
+from RattleTyping.Givens use find_use, key_of_use
 from RattleTyping.Proofs.Lanes {𝓁} use same_values
+from native.Bool use leb
 from native.List use length, length-replicate, replicate
 from std.Bool use false, true
 from std.List use List, [], map, ◌∷◌
@@ -849,6 +854,70 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
               (same.0 i, same.1.0 i, same.1.1.0 i, same.1.1.1.0 i, same.1.1.1.1.0 i, same.1.1.1.1.1.0 i, same.1.1.1.1.1.1.0 i, same.1.1.1.1.1.1.1.0 i)));
       }
 
+  -- ---- `*const T` and `*mut T`
+
+  -- Zero bytes are read as the null pointer, whatever the size of a pointer and the order of its bytes.
+  reads_null : ReadsZeros (scalar Ty.raw_pointer) (Value.ptr null)
+  reads_null =
+      let target = S.declarations.target in
+      ap (λ (l : Layout). l.decode zeros) (layout_is (scalar Ty.raw_pointer) (pointer_layout target 0) refl)
+      ∙ on target.pointer_size target.endianness
+    where
+      on : (size : PointerSize) (order : Endianness)
+          → (let n : ℕ = elim size [ bits32 ↦ 4 | bits64 ↦ 8 ] in
+            bind (read_number order n zeros) λ address.
+              only_if (leb 0 address) (Value.ptr (record { address = address; provenance = read_provenance n zeros })))
+            ≡ some (Value.ptr null)
+      on bits32 little_endian = refl
+      on bits32 big_endian = refl
+      on bits64 little_endian = refl
+      on bits64 big_endian = refl
+
+  zeros_are_null :
+      let P = pointer_source Ty.raw_pointer in emp ⊢ mean (zeros_mean P.name P.decode (pointer_model null) null)
+  zeros_are_null =
+      add_emp ⨾ mono (give λ _. refl)
+        (for_all λ z. free z.0 (choosing _ (_, reads_null) (scalar_in Ty.raw_pointer _)))
+
+  pub zeroable-impl-ZeroBytes-for-const-T-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-const-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-const-T-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-const-T-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) zeros_are_null);
+  }
+
+  pub zeroable-impl-ZeroBytes-for-mut-T-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-mut-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-mut-T-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-mut-T-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) zeros_are_null);
+  }
+
+  -- ---- Atomics
+
+  -- The promise for a T that is a scalar gives the promise for `Atomic<T>`, which is a struct around an
+  -- `UnsafeCell<T>`.
+  atomics_of_zeros : {subject : Subject} (e : Entry subject) (T : SourceType) {m : Model} {value : T.Value}
+      → let I = core.cell-UnsafeCell-source S.declarations T in
+        let W = core.sync-atomic-plain-Atomic-source S.declarations T in
+        IsAScalar T.name
+      → find_use (key_of_use core.sync-atomic-plain-Atomic-ownership) subject.uses
+        ≡ some core.sync-atomic-plain-Atomic-ownership
+      → IsStruct (concrete_of I.name) [ concrete_of T.name ]
+      → IsStruct (concrete_of W.name) [ concrete_of I.name ]
+      → mean (zeros_mean T.name T.decode m value) ⊢ mean (zeros_mean W.name W.decode (number 0) tt)
+  atomics_of_zeros {subject} e T {value} is_scalar used is_inner is_wrapper =
+      let owns = use_among e.basics e.budget.callees subject.uses e.uses_hold _ used in
+      let I = core.cell-UnsafeCell-source S.declarations T in
+      let W = core.sync-atomic-plain-Atomic-source S.declarations T in
+      struct_of_zeros T W (inside_both (wraps is_inner) (wraps is_wrapper))
+        (λ v. forget ⨾ give is_scalar
+          ⨾ pack (number 0) (holding (concrete_of W.name) (holding (concrete_of I.name) v)) owns
+              (concrete_of W.name) (arguments_of W.name))
+        value tt λ _ _. refl
+
   -- ---- `AtomicU64`
 
   pub zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-returns* :
@@ -856,23 +925,29 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
       → needs.zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-returns*-goal e
   zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-returns* e _ _ =
       let uses = needs.zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-subject.uses in
-      let has = use_among e.basics e.budget.callees uses e.uses_hold in
       let K = known_by e.basics e.budget.callees uses e.uses_hold in
-      let T = unsigned_source IntTy.u64 in
-      let I = core.cell-UnsafeCell-source S.declarations T in
-      let W = core.sync-atomic-plain-Atomic-source S.declarations T in
-      let is_inner = is_struct {types = [ concrete_of T.name ]} K refl refl in
-      let is_wrapper = is_struct {types = [ concrete_of I.name ]} K refl refl in
-      let packs = λ (v : Value).
-        forget ⨾ give refl
-        ⨾ pack (number 0) (holding (concrete_of W.name) (holding (concrete_of I.name) v))
-            (has core.sync-atomic-plain-Atomic-ownership refl)
-            (concrete_of W.name) (arguments_of W.name) in
       record {
         same_locals = refl;
         steps = entailed (making_promise (λ _. (refl, tt)) (
             zeros_are_a_u64
-            ⨾ struct_of_zeros T W (inside_both (wraps is_inner) (wraps is_wrapper)) packs 0 _ λ _ _. refl));
+            ⨾ atomics_of_zeros e (unsigned_source IntTy.u64) refl refl
+                (is_struct K refl refl) (is_struct K refl refl)));
+      }
+
+  -- ---- `AtomicPtr<T>`
+
+  pub zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid-returns* e _ _ =
+      let uses = needs.zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid-subject.uses in
+      let K = known_by e.basics e.budget.callees uses e.uses_hold in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            zeros_are_null
+            ⨾ atomics_of_zeros e (pointer_source Ty.raw_pointer) refl refl
+                (is_struct K refl refl) (is_struct K refl refl)));
       }
 
   -- ---- `Simd<u64, N>`
