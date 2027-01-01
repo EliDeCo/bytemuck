@@ -1,4 +1,3 @@
-#![dialect(Rust)]
 use super::*;
 
 // Note(Lokathor): This is the neat part!!

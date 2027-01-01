@@ -1,4 +1,3 @@
-#![dialect(Rust)]
 #![allow(clippy::legacy_numeric_constants)]
 
 use super::*;

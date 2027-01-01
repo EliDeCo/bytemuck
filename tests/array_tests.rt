@@ -1,4 +1,3 @@
-#![dialect(Rust)]
 #[test]
 pub fn test_cast_array() {
   let x = [0u32, 1u32, 2u32];

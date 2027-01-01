@@ -1,4 +1,3 @@
-#![dialect(Rust)]
 use crate::Pod;
 use core::num::{
   NonZeroI128, NonZeroI16, NonZeroI32, NonZeroI64, NonZeroI8, NonZeroIsize,

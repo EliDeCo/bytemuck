@@ -1,4 +1,3 @@
-#![dialect(Rust)]
 #![cfg(feature = "extern_crate_alloc")]
 #![allow(clippy::duplicated_attributes)]
 

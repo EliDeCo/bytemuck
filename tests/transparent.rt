@@ -1,4 +1,3 @@
-#![dialect(Rust)]
 // Currently this test doesn't actually check the output of the functions.
 // It's only here for miri to check for any potential undefined behaviour.
 // TODO: check function results

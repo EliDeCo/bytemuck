@@ -1,4 +1,3 @@
-#![dialect(Rust)]
 #![allow(clippy::disallowed_names)]
 #![allow(dead_code)]
 

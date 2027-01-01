@@ -1,4 +1,3 @@
-#![dialect(Rust)]
 //! Internal implementation of casting functions not bound by marker traits
 //! and therefore marked as unsafe. This is used so that we don't need to
 //! duplicate the business logic contained in these functions between the

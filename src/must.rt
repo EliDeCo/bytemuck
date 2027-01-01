@@ -1,4 +1,3 @@
-#![dialect(Rust)]
 #![allow(clippy::module_name_repetitions)]
 #![allow(clippy::let_unit_value)]
 #![allow(clippy::let_underscore_untyped)]

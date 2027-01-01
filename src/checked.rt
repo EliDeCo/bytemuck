@@ -1,4 +1,3 @@
-#![dialect(Rust)]
 //! Checked versions of the casting functions exposed in crate root
 //! that support [`CheckedBitPattern`] types.
 
