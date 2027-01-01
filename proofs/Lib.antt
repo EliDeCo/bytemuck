@@ -22,19 +22,21 @@ from RattleChecker.Starred {𝓁} use CallExchange
 from RattleDescriptions.Tuple {𝓁} use tuple_type
 from RattleDescriptions.Derived {𝓁} use arguments_of
 from RattleGenerated.Logic.Types.Forms {𝓁} use no_layout
+from RattleIeee.Bits use of_bits
+from RattleIeee.Float use Format
 from RattleIntegers.Integer use pos
 from RattleLanguage.Bytes use read_number, read_provenance
 from RattleLanguage.Layout use Layout, if_small, is_vector, layout_of, layout_within
-from RattleLanguage.Layout.Scalars use bool_layout, int_layout, pointer_layout, unit_layout
+from RattleLanguage.Layout.Scalars use bool_layout, float_layout, int_layout, pointer_layout, unit_layout
 from RattleLanguage.Layout.Shapes use Shape, aggregate_layout, array_shape, decode_fields, elements
 from RattleLanguage.Options use bind, is_some, only_if
 from RattleLanguage.Proofs.Options use bind_found, only_if_found
-from RattleLanguage.Syntax use IntTy, Ty
-from RattleLanguage.Target use Endianness, PointerSize, big_endian, bits32, bits64, little_endian
-from RattleLanguage.Types use Concrete, array_of, maybe_uninit_of, scalar, simd_of
-from RattleLanguage.Value use Value, aggregate, from_bits, next_value, no_values, to_values
+from RattleLanguage.Syntax use IntTy, Repr, Ty, TypeDefinition, default_repr
+from RattleLanguage.Target use
+    Endianness, PointerSize, big_endian, bits32, bits64, little_endian, signed_word, unsigned_word
+from RattleLanguage.Types use Concrete, GenericArgs, array_of, instance_of, maybe_uninit_of, scalar, simd_of
+from RattleLanguage.Value use Value, aggregate, bits_type, from_bits, next_value, no_values, to_values
 from RattleOwnership.Builtin {𝓁} use HasBuiltins, IsChar, Scalar
-from RattleOwnership.Builtin.Simd {𝓁} use Simd
 from RattleOwnership.Ends use Ends
 from RattleOwnership.Formula {𝓁} use Formula, ftrue
 from RattleOwnership.Lifetime use Lifetime
@@ -46,14 +48,15 @@ from RattleOwnership.Setting {𝓁} use
     Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
 from RattleOwnership.Slice {𝓁} use Array
 from RattleOwnership.Source {𝓁} use
-    SourceType, bool_source, char_source, pointer_source, unit_source, unsigned_source
-from RattleOwnership.Stored.Setting {𝓁} use Defines
-from RattleOwnership.Values use HasLayout, bool_type, int_type, layout_for, unit_type
+    SourceType, bool_source, char_source, float_source, pointer_source, signed_source, unit_source,
+    unsigned_source
+from RattleOwnership.Values use HasLayout, bool_type, int_type, layout_for, plain, unit_type
 from RattleSep.Places.Arrays {𝓁} use array_size, array_within, element_layout
 from RattleSep.Places.Laws {𝓁} use maybe_uninit_is
 from RattleSep.Places.Offsets {𝓁} use array_is
 from RattleSep.Places.Typing use
-    field_has_layout, has_layout_if, is_layout_for, layout_found, layout_is, the_variant
+    defined_variants, field_has_layout, has_layout_if, if_unrestricted, is_layout_for, layout_found,
+    layout_is, the_variant
 from RattleSep.Places.Variants use deeper
 from RattleSep.Statements.Effects {𝓁} use zero_is_read
 from RattleSpecs.Contract {𝓁} use the_logic
@@ -66,7 +69,7 @@ from RattleSpecs.Proofs.SepScript {𝓁} use begin, by, entailed, finish, have, 
 from RattleStatements.Proofs.Calls {𝓁} use known_by
 from RattleTypes.Builtin.Chars {𝓁} use char_in
 from RattleTypes.Builtin.Owned {𝓁} use scalar_in
-from RattleTypes.Builtin.Simd {𝓁} use simd_in, simd_type
+from RattleTypes.Builtin.Simd {𝓁} use simd_in
 from RattleTypes.Observing use observed_mono
 from RattleTypes.Slice {𝓁} use HasSlices
 from RattleTypes.Slice.Arrays {𝓁} use array_in, own_elements
@@ -79,8 +82,8 @@ from native.Bool use eqb, leb, ltb
 from native.List use length, length-replicate, replicate
 from std.Bool use false, true
 from std.List use List, [], map, ◌∷◌
-from std.Option use none, some, some-injective
-from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from std.Option use Option, none, some, some-injective
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
@@ -252,13 +255,15 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
       ∙ λ i. bind (lanes_read count 0 reads i) λ vs. some (aggregate c 0 vs)
 
   -- The promise for a vector of any number type `ty` whose zero is `v`.
-  vectors_of_zeros : {id : ℕ} (defines : Defines id simd_type) (ty : Ty) (v : Value) (count : ℕ)
-      {A : Type 0} (decode : Ends → Model → A) (value : A)
+  vectors_of_zeros : {subject : Subject} (e : Entry subject)
+      → find_use (key_of_use core.simd-Simd-ownership) subject.uses ≡ some core.simd-Simd-ownership
+      → (ty : Ty) (v : Value) (count : ℕ) {A : Type 0} (decode : Ends → Model → A) (value : A)
       → ReadsZeros (scalar ty) v
       → ((π : Ends) → decode π (scalar_model v) ≡ value)
-      → emp ⊢ mean (zeros_mean (Simd id (simd_of (scalar ty) count) (Scalar ty)) (decode_list decode)
-          (listed (replicate count (scalar_model v))) (replicate count value))
-  vectors_of_zeros defines ty v count decode value reads sees =
+      → let T = core.simd-Simd-source S.declarations (record { name = Scalar ty; Value = A; decode = decode }) count in
+        emp ⊢ mean (zeros_mean T.name T.decode (listed (replicate count (scalar_model v))) (replicate count value))
+  vectors_of_zeros {subject} e used ty v count decode value reads sees =
+      let defines = use_among e.basics e.budget.callees subject.uses e.uses_hold _ used in
       let c = simd_of (scalar ty) count in
       let lanes = same_values (replicate count v) in
       add_emp ⨾ mono (give λ π. decode_same decode π (scalar_model v) value count (sees π))
@@ -324,26 +329,154 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
   scalars_of_zeros ty v _ _ reads sees =
       add_emp ⨾ mono (give sees) (for_all λ z. free z.0 (choosing _ (_, reads) (scalar_in ty v)))
 
-  -- Zero bytes are read as the number 0, whatever the order of a number's bytes.
-  reads_an_int : (ty : IntTy) → ReadsZeros (int_type ty) (Value.int ty (from_bits ty 0))
+  -- ---- Numbers, whatever their size and the order of their bytes
+
+  -- Zero bytes are read as the number 0.
+  reads_an_int : (ty : IntTy) → ReadsZeros (int_type ty) (Value.int ty (pos 0))
   reads_an_int ty =
       let target = S.declarations.target in
       ap (λ (l : Layout). l.decode zeros) (layout_is (int_type ty) (int_layout target ty) refl)
-      ∙ λ i. bind (zero_is_read target.endianness ty i) λ bits. some (Value.int ty (from_bits ty bits))
+      ∙ (λ i. bind (zero_is_read target.endianness ty i) λ bits. some (Value.int ty (from_bits ty bits)))
+      ∙ ap (λ n. some (Value.int ty n)) (is_0 ty)
+    where
+      is_0 : (ty : IntTy) → from_bits ty 0 ≡ pos 0
+      is_0 IntTy.u8 = refl
+      is_0 _ = refl
 
-  -- ---- `u64`
+  zeros_are_unsigned : (ty : IntTy)
+      → let T = unsigned_source ty in emp ⊢ mean (zeros_mean T.name T.decode (number 0) 0)
+  zeros_are_unsigned ty =
+      scalars_of_zeros (Ty.int ty) (Value.int ty (pos 0)) (unsigned_source ty).decode 0 (reads_an_int ty) λ _. refl
 
-  zeros_are_a_u64 : let T = unsigned_source IntTy.u64 in emp ⊢ mean (zeros_mean T.name T.decode (number 0) 0)
-  zeros_are_a_u64 =
-      scalars_of_zeros (Ty.int IntTy.u64) (Value.int IntTy.u64 (pos 0)) (unsigned_source IntTy.u64).decode 0
-        (reads_an_int IntTy.u64) λ _. refl
+  zeros_are_signed : (ty : IntTy)
+      → let T = signed_source ty in emp ⊢ mean (zeros_mean T.name T.decode (number 0) (pos 0))
+  zeros_are_signed ty =
+      scalars_of_zeros (Ty.int ty) (Value.int ty (pos 0)) (signed_source ty).decode (pos 0) (reads_an_int ty) λ _. refl
+
+  -- A float is read as its bits.
+  reads_a_float : (format : Format) → ReadsZeros (scalar (Ty.float format)) (Value.float format 0)
+  reads_a_float format =
+      let target = S.declarations.target in
+      ap (λ (l : Layout). l.decode zeros) (layout_is (scalar (Ty.float format)) (float_layout target format) refl)
+      ∙ λ i. bind (zero_is_read target.endianness (bits_type format) i) λ bits. some (Value.float format bits)
+
+  -- Bits that are all 0 mean positive zero.
+  zeros_are_a_float : (format : Format)
+      → let T = float_source (plain format) in emp ⊢ mean (zeros_mean T.name T.decode (number 0) (of_bits format 0))
+  zeros_are_a_float format =
+      scalars_of_zeros (Ty.float format) (Value.float format 0) (float_source (plain format)).decode (of_bits format 0)
+        (reads_a_float format) λ _. refl
+
+  pub zeroable-impl-ZeroBytes-for-u8-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-u8-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-u8-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-u8-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_unsigned IntTy.u8));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-u16-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-u16-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-u16-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-u16-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_unsigned IntTy.u16));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-u32-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-u32-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-u32-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-u32-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_unsigned IntTy.u32));
+  }
 
   pub zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-returns* :
       (e : Entry needs.zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-subject)
       → needs.zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-returns*-goal e
   zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-returns* _ _ _ = record {
     same_locals = refl;
-    steps = entailed (making_promise (λ _. (refl, tt)) zeros_are_a_u64);
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_unsigned IntTy.u64));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-u128-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-u128-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-u128-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-u128-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_unsigned IntTy.u128));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-usize-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-usize-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-usize-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-usize-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_unsigned (unsigned_word S.declarations.target)));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-i8-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-i8-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-i8-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-i8-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_signed IntTy.i8));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-i16-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-i16-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-i16-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-i16-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_signed IntTy.i16));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-i32-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-i32-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-i32-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-i32-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_signed IntTy.i32));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-i64-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-i64-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-i64-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-i64-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_signed IntTy.i64));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-i128-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-i128-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-i128-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-i128-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_signed IntTy.i128));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-isize-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-isize-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-isize-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-isize-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_signed (signed_word S.declarations.target)));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-f32-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-f32-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-f32-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-f32-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_a_float Format.binary32));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-f64-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-f64-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-f64-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-f64-zeros_are_valid-returns* _ _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (zeros_are_a_float Format.binary64));
   }
 
   -- ---- `bool`
@@ -355,13 +488,15 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
       ap (λ (l : Layout). l.decode zeros) (layout_is bool_type (bool_layout target) refl)
       ∙ λ i. bind (zero_is_read target.endianness IntTy.u8 i) λ n. only_if (ltb n 2) (Value.bool (eqb n 1))
 
+  zeros_are_false : emp ⊢ mean (zeros_mean bool_source.name bool_source.decode (number 0) false)
+  zeros_are_false = scalars_of_zeros Ty.bool (Value.bool false) bool_source.decode false reads_false λ _. refl
+
   pub zeroable-impl-ZeroBytes-for-bool-zeros_are_valid-returns* :
       (e : Entry needs.zeroable-impl-ZeroBytes-for-bool-zeros_are_valid-subject)
       → needs.zeroable-impl-ZeroBytes-for-bool-zeros_are_valid-returns*-goal e
   zeroable-impl-ZeroBytes-for-bool-zeros_are_valid-returns* _ _ _ = record {
     same_locals = refl;
-    steps = entailed (making_promise (λ _. (refl, tt)) (
-        scalars_of_zeros Ty.bool (Value.bool false) bool_source.decode false reads_false λ _. refl));
+    steps = entailed (making_promise (λ _. (refl, tt)) zeros_are_false);
   }
 
   -- ---- `char`
@@ -955,73 +1090,292 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
 
   -- ---- Atomics
 
+  -- W is a struct whose one field is a T, by the definition `d`. Each of the three parts is `refl`.
+  abbrev IsAround : {subject : Subject} (e : Entry subject) (T W : SourceType)
+      (id : ℕ) (arguments : GenericArgs) (d : TypeDefinition) → Type 0
+  IsAround {subject} e T W id arguments d =
+      (instance_of id arguments ≡ concrete_of W.name)
+      × ((known_by e.basics e.budget.callees subject.uses e.uses_hold).types id ≡ some d)
+      × ◌≡◌ {A = Repr × Option (List (List Concrete))}
+          (d.repr, if_unrestricted d.repr.valid (defined_variants d arguments))
+          (default_repr, some [ [ concrete_of T.name ] ])
+
+  is_around : {subject : Subject} (e : Entry subject) (T W : SourceType)
+      {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition}
+      → IsAround e T W id arguments d → IsStruct (concrete_of W.name) [ concrete_of T.name ]
+  is_around {subject} e T W (is, known, shape) =
+      subst (λ c. IsStruct c [ concrete_of T.name ]) is
+        (is_struct (known_by e.basics e.budget.callees subject.uses e.uses_hold) known shape)
+
   -- The promise for a T that is a scalar gives the promise for `Atomic<T>`, which is a struct around an
   -- `UnsafeCell<T>`.
   atomics_of_zeros : {subject : Subject} (e : Entry subject) (T : SourceType) {m : Model} {value : T.Value}
+      {i w : ℕ} {a b : GenericArgs} {inner outer : TypeDefinition}
       → let I = core.cell-UnsafeCell-source S.declarations T in
         let W = core.sync-atomic-plain-Atomic-source S.declarations T in
         IsAScalar T.name
       → find_use (key_of_use core.sync-atomic-plain-Atomic-ownership) subject.uses
         ≡ some core.sync-atomic-plain-Atomic-ownership
-      → IsStruct (concrete_of I.name) [ concrete_of T.name ]
-      → IsStruct (concrete_of W.name) [ concrete_of I.name ]
+      → IsAround e T I i a inner
+      → IsAround e I W w b outer
       → mean (zeros_mean T.name T.decode m value) ⊢ mean (zeros_mean W.name W.decode (number 0) tt)
-  atomics_of_zeros {subject} e T {value} is_scalar used is_inner is_wrapper =
+  atomics_of_zeros {subject} e T {value} is_scalar used is_inner is_outer =
       let owns = use_among e.basics e.budget.callees subject.uses e.uses_hold _ used in
       let I = core.cell-UnsafeCell-source S.declarations T in
       let W = core.sync-atomic-plain-Atomic-source S.declarations T in
-      struct_of_zeros T W (inside_both (wraps is_inner) (wraps is_wrapper))
+      struct_of_zeros T W (inside_both (wraps (is_around e T I is_inner)) (wraps (is_around e I W is_outer)))
         (λ v. forget ⨾ give is_scalar
           ⨾ pack (number 0) (holding (concrete_of W.name) (holding (concrete_of I.name) v)) owns
               (concrete_of W.name) (arguments_of W.name))
         value tt λ _ _. refl
 
-  -- ---- `AtomicU64`
+  pub zeroable-impl-ZeroBytes-for-AtomicBool-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicBool-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-AtomicBool-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-AtomicBool-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zeros_are_false
+        ⨾ atomics_of_zeros e bool_source refl refl
+            (refl, refl, refl) (refl, refl, refl)));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-AtomicU8-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicU8-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-AtomicU8-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-AtomicU8-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zeros_are_unsigned IntTy.u8
+        ⨾ atomics_of_zeros e (unsigned_source IntTy.u8) refl refl
+            (refl, refl, refl) (refl, refl, refl)));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-AtomicI8-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicI8-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-AtomicI8-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-AtomicI8-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zeros_are_signed IntTy.i8
+        ⨾ atomics_of_zeros e (signed_source IntTy.i8) refl refl
+            (refl, refl, refl) (refl, refl, refl)));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-AtomicU16-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicU16-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-AtomicU16-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-AtomicU16-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zeros_are_unsigned IntTy.u16
+        ⨾ atomics_of_zeros e (unsigned_source IntTy.u16) refl refl
+            (refl, refl, refl) (refl, refl, refl)));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-AtomicI16-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicI16-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-AtomicI16-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-AtomicI16-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zeros_are_signed IntTy.i16
+        ⨾ atomics_of_zeros e (signed_source IntTy.i16) refl refl
+            (refl, refl, refl) (refl, refl, refl)));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-AtomicU32-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicU32-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-AtomicU32-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-AtomicU32-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zeros_are_unsigned IntTy.u32
+        ⨾ atomics_of_zeros e (unsigned_source IntTy.u32) refl refl
+            (refl, refl, refl) (refl, refl, refl)));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-AtomicI32-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicI32-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-AtomicI32-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-AtomicI32-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zeros_are_signed IntTy.i32
+        ⨾ atomics_of_zeros e (signed_source IntTy.i32) refl refl
+            (refl, refl, refl) (refl, refl, refl)));
+  }
 
   pub zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-returns* :
       (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-subject)
       → needs.zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-returns*-goal e
-  zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-returns* e _ _ =
-      let uses = needs.zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-subject.uses in
-      let K = known_by e.basics e.budget.callees uses e.uses_hold in
-      record {
-        same_locals = refl;
-        steps = entailed (making_promise (λ _. (refl, tt)) (
-            zeros_are_a_u64
-            ⨾ atomics_of_zeros e (unsigned_source IntTy.u64) refl refl
-                (is_struct K refl refl) (is_struct K refl refl)));
-      }
+  zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zeros_are_unsigned IntTy.u64
+        ⨾ atomics_of_zeros e (unsigned_source IntTy.u64) refl refl
+            (refl, refl, refl) (refl, refl, refl)));
+  }
 
-  -- ---- `AtomicPtr<T>`
+  pub zeroable-impl-ZeroBytes-for-AtomicI64-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicI64-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-AtomicI64-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-AtomicI64-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zeros_are_signed IntTy.i64
+        ⨾ atomics_of_zeros e (signed_source IntTy.i64) refl refl
+            (refl, refl, refl) (refl, refl, refl)));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-AtomicUsize-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicUsize-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-AtomicUsize-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-AtomicUsize-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zeros_are_unsigned (unsigned_word S.declarations.target)
+        ⨾ atomics_of_zeros e (unsigned_source (unsigned_word S.declarations.target)) refl refl
+            (refl, refl, refl) (refl, refl, refl)));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-AtomicIsize-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicIsize-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-AtomicIsize-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-AtomicIsize-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zeros_are_signed (signed_word S.declarations.target)
+        ⨾ atomics_of_zeros e (signed_source (signed_word S.declarations.target)) refl refl
+            (refl, refl, refl) (refl, refl, refl)));
+  }
 
   pub zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid-returns* :
       (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid-subject)
       → needs.zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid-returns*-goal e
-  zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid-returns* e _ _ =
-      let uses = needs.zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid-subject.uses in
-      let K = known_by e.basics e.budget.callees uses e.uses_hold in
-      record {
-        same_locals = refl;
-        steps = entailed (making_promise (λ _. (refl, tt)) (
-            zeros_are_null
-            ⨾ atomics_of_zeros e (pointer_source Ty.raw_pointer) refl refl
-                (is_struct K refl refl) (is_struct K refl refl)));
-      }
+  zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zeros_are_null
+        ⨾ atomics_of_zeros e (pointer_source Ty.raw_pointer) refl refl
+            (refl, refl, refl) (refl, refl, refl)));
+  }
 
-  -- ---- `Simd<u64, N>`
+  -- ---- `Simd<T, N>`
+
+  vectors_of_unsigned : {subject : Subject} (e : Entry subject) (ty : IntTy) (count : ℕ)
+      → find_use (key_of_use core.simd-Simd-ownership) subject.uses ≡ some core.simd-Simd-ownership
+      → let T = core.simd-Simd-source S.declarations (unsigned_source ty) count in
+        emp ⊢ mean (zeros_mean T.name T.decode (listed (replicate count (number 0))) (replicate count 0))
+  vectors_of_unsigned e ty count used =
+      vectors_of_zeros e used (Ty.int ty) (Value.int ty (pos 0)) count (unsigned_source ty).decode 0
+        (reads_an_int ty) λ _. refl
+
+  vectors_of_signed : {subject : Subject} (e : Entry subject) (ty : IntTy) (count : ℕ)
+      → find_use (key_of_use core.simd-Simd-ownership) subject.uses ≡ some core.simd-Simd-ownership
+      → let T = core.simd-Simd-source S.declarations (signed_source ty) count in
+        emp ⊢ mean (zeros_mean T.name T.decode (listed (replicate count (number 0))) (replicate count (pos 0)))
+  vectors_of_signed e ty count used =
+      vectors_of_zeros e used (Ty.int ty) (Value.int ty (pos 0)) count (signed_source ty).decode (pos 0)
+        (reads_an_int ty) λ _. refl
+
+  vectors_of_floats : {subject : Subject} (e : Entry subject) (format : Format) (count : ℕ)
+      → find_use (key_of_use core.simd-Simd-ownership) subject.uses ≡ some core.simd-Simd-ownership
+      → let T = core.simd-Simd-source S.declarations (float_source (plain format)) count in
+        emp ⊢ mean (zeros_mean T.name T.decode (listed (replicate count (number 0)))
+          (replicate count (of_bits format 0)))
+  vectors_of_floats e format count used =
+      vectors_of_zeros e used (Ty.float format) (Value.float format 0) count
+        (float_source (plain format)).decode (of_bits format 0) (reads_a_float format) λ _. refl
+
+  pub zeroable-impl-ZeroBytes-for-Simd-u8-N-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Simd-u8-N-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Simd-u8-N-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Simd-u8-N-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (vectors_of_unsigned e IntTy.u8 e.generics.N refl));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-Simd-u16-N-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Simd-u16-N-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Simd-u16-N-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Simd-u16-N-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (vectors_of_unsigned e IntTy.u16 e.generics.N refl));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-Simd-u32-N-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Simd-u32-N-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Simd-u32-N-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Simd-u32-N-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (vectors_of_unsigned e IntTy.u32 e.generics.N refl));
+  }
 
   pub zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-returns* :
       (e : Entry needs.zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-subject)
       → needs.zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-returns*-goal e
-  zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-returns* e _ _ =
-      let uses = needs.zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-subject.uses in
-      let has = use_among e.basics e.budget.callees uses e.uses_hold in
-      record {
-        same_locals = refl;
-        steps = entailed (making_promise (λ _. (refl, tt)) (
-            vectors_of_zeros (has core.simd-Simd-ownership refl) (Ty.int IntTy.u64) _ e.generics.N
-              (unsigned_source IntTy.u64).decode 0 (reads_an_int IntTy.u64) λ _. refl));
-      }
+  zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (vectors_of_unsigned e IntTy.u64 e.generics.N refl));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-Simd-usize-N-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Simd-usize-N-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Simd-usize-N-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Simd-usize-N-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        vectors_of_unsigned e (unsigned_word S.declarations.target) e.generics.N refl));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-Simd-i8-N-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Simd-i8-N-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Simd-i8-N-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Simd-i8-N-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (vectors_of_signed e IntTy.i8 e.generics.N refl));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-Simd-i16-N-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Simd-i16-N-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Simd-i16-N-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Simd-i16-N-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (vectors_of_signed e IntTy.i16 e.generics.N refl));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-Simd-i32-N-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Simd-i32-N-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Simd-i32-N-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Simd-i32-N-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (vectors_of_signed e IntTy.i32 e.generics.N refl));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-Simd-i64-N-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Simd-i64-N-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Simd-i64-N-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Simd-i64-N-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (vectors_of_signed e IntTy.i64 e.generics.N refl));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-Simd-f32-N-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Simd-f32-N-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Simd-f32-N-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Simd-f32-N-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (vectors_of_floats e Format.binary32 e.generics.N refl));
+  }
+
+  pub zeroable-impl-ZeroBytes-for-Simd-f64-N-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Simd-f64-N-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Simd-f64-N-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Simd-f64-N-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (vectors_of_floats e Format.binary64 e.generics.N refl));
+  }
 
   -- ---- `PhantomData<T>` and `PhantomPinned`, which are structs with no fields
 

@@ -6,7 +6,7 @@ from RattleGenerated.Prelude use ThisTarget, ⊤
 mod Lemmas {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
 use Rattle.core.contracts {𝓁} as core
-from Rattle.bytemuck.specs use copies, null, pointer_model, zeros_mean
+from Rattle.bytemuck.specs use copies, f32_zero, f64_zero, null, pointer_model, signed_zero, zeros_mean
 from Rattle.core.specs.Lemmas.Objects.Tails.Structs use IsStruct, is_struct
 from Rattle.core.specs.Lemmas.Unsafe.Slices {𝓁} use from_fields
 from Rattle.core.specs.Unsafe.Zeroed {𝓁} use zeros, zeros_as
@@ -18,6 +18,7 @@ from RattleDescriptions.DataType {𝓁} use
 from RattleDescriptions.Derived {𝓁} use arguments_of
 from RattleGenerated.Logic.Types.Forms {𝓁} use flatten, tuple_source, value_types
 from RattleGenerated.Logic.Types.Values use NestedPairs
+from RattleIeee.Float use Format
 from RattleLanguage.Bytes use read_number
 from RattleLanguage.Layout use Layout, extent_of
 from RattleLanguage.Layout.Rules use
@@ -27,7 +28,7 @@ from RattleLanguage.Layout.Shapes use
 from RattleLanguage.Options use all, any, bind
 from RattleLanguage.Proofs.Copying use copies_lose
 from RattleLanguage.Syntax use IntTy, Repr, Ty, TypeDefinition, default_repr
-from RattleLanguage.Target use Endianness, big_endian, little_endian
+from RattleLanguage.Target use Endianness, big_endian, little_endian, signed_word, unsigned_word
 from RattleLanguage.Types use Concrete, Declarations, GenericArgs, instance_of
 from RattleLanguage.Value use Value, Values, aggregate, next_value, no_values, to_values
 from RattleOwnership.Builtin {𝓁} use
@@ -45,8 +46,9 @@ from RattleOwnership.Setting {𝓁} use
     Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
 from RattleOwnership.Slice {𝓁} use Array
 from RattleOwnership.Source {𝓁} use
-    SourceType, bool_source, char_source, pointer_source, unit_source, unsigned_source
-from RattleOwnership.Values use HasLayout, layout_for, or_else
+    SourceType, bool_source, char_source, float_source, pointer_source, signed_source, unit_source,
+    unsigned_source
+from RattleOwnership.Values use HasLayout, layout_for, or_else, plain
 from RattleSep.Places.Aggregates use arranged
 from RattleSep.Places.Typing use
     defined_variants, field_has_layout, if_unrestricted, is_layout_for, layout_found, structure_of,
@@ -83,8 +85,41 @@ abbrev pub field : (T : SourceType) → Model → T.Value → ZeroField
 field T m value = record { type = T; model = m; zero = value }
 
 -- Fields of each type that is `Zeroable` so far. F is the field inside.
+abbrev pub a_u8 : ZeroField
+a_u8 = field (unsigned_source IntTy.u8) (number 0) 0
+
+abbrev pub a_u16 : ZeroField
+a_u16 = field (unsigned_source IntTy.u16) (number 0) 0
+
+abbrev pub a_u32 : ZeroField
+a_u32 = field (unsigned_source IntTy.u32) (number 0) 0
+
 abbrev pub a_u64 : ZeroField
 a_u64 = field (unsigned_source IntTy.u64) (number 0) 0
+
+abbrev pub a_u128 : ZeroField
+a_u128 = field (unsigned_source IntTy.u128) (number 0) 0
+
+abbrev pub a_i8 : ZeroField
+a_i8 = field (signed_source IntTy.i8) (number 0) signed_zero
+
+abbrev pub a_i16 : ZeroField
+a_i16 = field (signed_source IntTy.i16) (number 0) signed_zero
+
+abbrev pub a_i32 : ZeroField
+a_i32 = field (signed_source IntTy.i32) (number 0) signed_zero
+
+abbrev pub a_i64 : ZeroField
+a_i64 = field (signed_source IntTy.i64) (number 0) signed_zero
+
+abbrev pub a_i128 : ZeroField
+a_i128 = field (signed_source IntTy.i128) (number 0) signed_zero
+
+abbrev pub a_f32 : ZeroField
+a_f32 = field (float_source (plain Format.binary32)) (number 0) f32_zero
+
+abbrev pub a_f64 : ZeroField
+a_f64 = field (float_source (plain Format.binary64)) (number 0) f64_zero
 
 abbrev pub a_bool : ZeroField
 a_bool = field bool_source (number 0) false
@@ -111,6 +146,13 @@ an_array F count = record {
 }
 
 mod _ ⦃D : Declarations⦄ where
+  -- These are as wide as a pointer, so they depend on the target.
+  abbrev pub a_usize : ZeroField
+  a_usize = field (unsigned_source (unsigned_word D.target)) (number 0) 0
+
+  abbrev pub a_isize : ZeroField
+  a_isize = field (signed_source (signed_word D.target)) (number 0) signed_zero
+
   abbrev pub a_wrapping : ZeroField → ZeroField
   a_wrapping F =
       field (core.num-wrappers-Wrapping-source D F.type) (variant 0 [ F.model ]) (record { field-0 = F.zero })
@@ -133,11 +175,9 @@ mod _ ⦃D : Declarations⦄ where
   abbrev pub a_cell : ZeroField → ZeroField
   a_cell F = field (core.cell-plain_cell-Cell-source D F.type) (number 0) tt
 
-  abbrev pub an_atomic_u64 : ZeroField
-  an_atomic_u64 = field (core.sync-atomic-plain-Atomic-source D a_u64.type) (number 0) tt
-
-  abbrev pub an_atomic_ptr : ZeroField
-  an_atomic_ptr = field (core.sync-atomic-plain-Atomic-source D a_pointer.type) (number 0) tt
+  -- F is an integer, `bool` or a pointer.
+  abbrev pub an_atomic : ZeroField → ZeroField
+  an_atomic F = field (core.sync-atomic-plain-Atomic-source D F.type) (number 0) tt
 
   abbrev pub a_phantom_data : SourceType → ZeroField
   a_phantom_data T = field (core.marker-PhantomData-source D T) (variant 0 []) (record {})

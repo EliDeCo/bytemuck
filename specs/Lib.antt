@@ -8,6 +8,7 @@ from Rattle.core.specs use Ends, Name, ThisCall, zeros_as
 from RattleDenotation.Operations use Builtin
 from RattleDescriptions.Calls use panic
 from RattleDescriptions.Mode use panics_only_if
+from RattleIntegers.Integer use pos, ℤ
 from RattleLanguage.Types use Declarations
 from RattleOwnership.Formula use Formula, ftrue, ◌⋆◌
 from RattleOwnership.Formula.Binders use fall, ftruth
@@ -18,10 +19,15 @@ from std.Path use ◌≡◌
 
 -- `specs.Model` and the rest, for impls.
 pub from Rattle.core.specs use Model
+pub from Rattle.core.specs.Numbers.F64 use narrow_zero as f32_zero, zero as f64_zero
 pub from RattleDenotation.Intrinsics use null
 pub from RattleOwnership.Model use listed, number
 pub from RattleOwnership.References use pointer_model, variant
 pub from native.List use replicate
+
+-- The 0 of `i64` and the other signed integers.
+abbrev pub signed_zero : ℤ
+signed_zero = pos 0
 
 -- So many of the same.
 abbrev pub copies {𝓁} : ℕ → Formula {𝓁} → Formula {𝓁}

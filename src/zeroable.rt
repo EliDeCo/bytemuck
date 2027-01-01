@@ -3,7 +3,10 @@ use core::cell::{Cell, UnsafeCell};
 use core::cmp::Reverse;
 use core::mem::{ManuallyDrop, MaybeUninit};
 use core::simd::{LaneCount, Simd, SupportedLaneCount};
-use core::sync::atomic::{AtomicPtr, AtomicU64};
+use core::sync::atomic::{
+  AtomicBool, AtomicI16, AtomicI32, AtomicI64, AtomicI8, AtomicIsize, AtomicPtr,
+  AtomicU16, AtomicU32, AtomicU64, AtomicU8, AtomicUsize,
+};
 
 /// The proof that bytes that are all 0 are a valid value of this type.
 ///
@@ -56,14 +59,22 @@ pub trait Zeroable: ZeroBytes {
   }
 }
 
-// Only `u64`, `bool`, `char`, `()`, raw pointers, arrays, tuples, vectors of `u64`,
-// and structs with one field for now.
-impl Zeroable for u64 { ghost always_returns = { specs.always }; }
-impl ZeroBytes for u64 {
-  ghost zero = { 0 };
-  ghost model = { specs.number 0 };
-  fn zeros_are_valid() {}
+// Zero bytes are the number 0. For a float, that is positive zero. Contracts see a
+// signed number as another type than an unsigned one, so its 0 has another name.
+macro_rules! numbers {
+  ($zero:expr => $($T:ident),*) => {$(
+    impl Zeroable for $T { ghost always_returns = { specs.always }; }
+    impl ZeroBytes for $T {
+      ghost zero = { $zero };
+      ghost model = { specs.number 0 };
+      fn zeros_are_valid() {}
+    }
+  )*};
 }
+numbers! { 0 => u8, u16, u32, u64, u128, usize }
+numbers! { specs::signed_zero => i8, i16, i32, i64, i128, isize }
+numbers! { specs::f32_zero => f32 }
+numbers! { specs::f64_zero => f64 }
 
 // Zero bytes are `false`.
 impl Zeroable for bool { ghost always_returns = { specs.always }; }
@@ -412,14 +423,28 @@ impl<
   }
 }
 
-impl Zeroable for AtomicU64 { ghost always_returns = { specs.always }; }
-impl ZeroBytes for AtomicU64 {
-  ghost zero = { tt };
-  ghost model = { specs.number 0 };
-  fn zeros_are_valid() {
-    core::mem::size_of::<Self>();
-    core::mem::size_of::<UnsafeCell<u64>>();
-  }
+// The proof needs the definition of `UnsafeCell`, which is the same whatever it
+// holds, so any type does here.
+macro_rules! atomics {
+  ($($Atomic:ident),* $(,)?) => {$(
+    impl Zeroable for $Atomic { ghost always_returns = { specs.always }; }
+    impl ZeroBytes for $Atomic {
+      ghost zero = { tt };
+      ghost model = { specs.number 0 };
+      fn zeros_are_valid() {
+        core::mem::size_of::<Self>();
+        core::mem::size_of::<UnsafeCell<()>>();
+      }
+    }
+  )*};
+}
+atomics! {
+  AtomicBool,
+  AtomicU8, AtomicI8,
+  AtomicU16, AtomicI16,
+  AtomicU32, AtomicI32,
+  AtomicU64, AtomicI64,
+  AtomicUsize, AtomicIsize,
 }
 
 // As for `*mut T`, zero is the null pointer, and `T` needs no bound.
@@ -433,25 +458,33 @@ impl<T> ZeroBytes for AtomicPtr<T> {
   }
 }
 
-// One impl for every number of lanes that `Simd` can have, but only for `u64`. Each
-// number type needs its own, since `T: SimdElement` doesn't tell a proof that `T`
-// is a number, or that its `clone` always returns.
-impl<const N: usize> Zeroable for Simd<u64, N>
-where
-  LaneCount<N>: SupportedLaneCount,
-{
-  ghost always_returns = { specs.always };
+// One impl for each type that a lane can have, for every number of lanes. They
+// can't be one impl, since `T: SimdElement` doesn't tell a proof that `T` is a
+// number, or that its `clone` always returns.
+macro_rules! vectors {
+  ($zero:expr => $($T:ident),*) => {$(
+    impl<const N: usize> Zeroable for Simd<$T, N>
+    where
+      LaneCount<N>: SupportedLaneCount,
+    {
+      ghost always_returns = { specs.always };
+    }
+    impl<const N: usize> ZeroBytes for Simd<$T, N>
+    where
+      LaneCount<N>: SupportedLaneCount,
+    {
+      ghost zero = { specs.replicate N $zero };
+      ghost model = { specs.listed (specs.replicate N (specs.number 0)) };
+      fn zeros_are_valid() {
+        core::mem::size_of::<Self>();
+      }
+    }
+  )*};
 }
-impl<const N: usize> ZeroBytes for Simd<u64, N>
-where
-  LaneCount<N>: SupportedLaneCount,
-{
-  ghost zero = { specs.replicate N 0 };
-  ghost model = { specs.listed (specs.replicate N (specs.number 0)) };
-  fn zeros_are_valid() {
-    core::mem::size_of::<Self>();
-  }
-}
+vectors! { 0 => u8, u16, u32, u64, usize }
+vectors! { specs::signed_zero => i8, i16, i32, i64 }
+vectors! { specs::f32_zero => f32 }
+vectors! { specs::f64_zero => f64 }
 
 // Zero is the null pointer. A raw pointer owns nothing, so `T` needs no bound.
 impl<T> Zeroable for *const T { ghost always_returns = { specs.always }; }
@@ -497,38 +530,3 @@ impl<T> ZeroBytes for MaybeUninit<T> {
     core::mem::size_of::<Self>();
   }
 }
-
- /* 
- impl Zeroable for u8 {}
- impl Zeroable for i8 {}
- impl Zeroable for u16 {}
- impl Zeroable for i16 {}
- impl Zeroable for u32 {}
- impl Zeroable for i32 {}
- impl Zeroable for i64 {}
- impl Zeroable for usize {}
- impl Zeroable for isize {}
- impl Zeroable for u128 {}
- impl Zeroable for i128 {}
- impl Zeroable for f32 {}
- impl Zeroable for f64 {}
-
-mod atomic_impls {
-  use super::Zeroable;
-
-   impl Zeroable for core::sync::atomic::AtomicBool {}
-   impl Zeroable for core::sync::atomic::AtomicU8 {}
-   impl Zeroable for core::sync::atomic::AtomicI8 {}
-
-   impl Zeroable for core::sync::atomic::AtomicU16 {}
-   impl Zeroable for core::sync::atomic::AtomicI16 {}
-
-   impl Zeroable for core::sync::atomic::AtomicU32 {}
-   impl Zeroable for core::sync::atomic::AtomicI32 {}
-
-   impl Zeroable for core::sync::atomic::AtomicI64 {}
-
-   impl Zeroable for core::sync::atomic::AtomicUsize {}
-   impl Zeroable for core::sync::atomic::AtomicIsize {}
-}
-*/

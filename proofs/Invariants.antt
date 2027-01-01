@@ -39,12 +39,45 @@ from Rattle.bytemuck.crate.given {𝓁} use
     zeroable-impl-ZeroBytes-for-MaybeUninit-T-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-PhantomData-T-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-PhantomPinned-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-AtomicBool-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-AtomicU8-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-AtomicI8-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-AtomicU16-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-AtomicI16-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-AtomicU32-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-AtomicI32-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-AtomicI64-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-AtomicUsize-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-AtomicIsize-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Simd-u8-N-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Simd-u16-N-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Simd-u32-N-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Simd-usize-N-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Simd-i8-N-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Simd-i16-N-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Simd-i32-N-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Simd-i64-N-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Simd-f32-N-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Simd-f64-N-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-const-T-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-mut-T-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-u8-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-u16-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-u32-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-u128-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-usize-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-i8-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-i16-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-i32-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-i64-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-i128-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-isize-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-f32-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-f64-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-bool-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-char-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-zeros_are_valid-given
@@ -77,11 +110,89 @@ abbrev pub zeroable-Zeroable-zeroed-zeroed*-rest :
     ⦃D : Declarations⦄ → RestAfterCall zeroable-Zeroable-zeroed-contract
 zeroable-Zeroable-zeroed-zeroed*-rest _ _ _ = ftrue
 
+-- ---- `u8`
+
+abbrev pub zeroable-impl-ZeroBytes-for-u8-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-u8-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-u8-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `u16`
+
+abbrev pub zeroable-impl-ZeroBytes-for-u16-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-u16-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-u16-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `u32`
+
+abbrev pub zeroable-impl-ZeroBytes-for-u32-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-u32-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-u32-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
 -- ---- `u64`
 
 abbrev pub zeroable-impl-ZeroBytes-for-u64-zeros_are_valid :
     zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-given
 zeroable-impl-ZeroBytes-for-u64-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `u128`
+
+abbrev pub zeroable-impl-ZeroBytes-for-u128-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-u128-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-u128-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `usize`
+
+abbrev pub zeroable-impl-ZeroBytes-for-usize-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-usize-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-usize-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `i8`
+
+abbrev pub zeroable-impl-ZeroBytes-for-i8-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-i8-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-i8-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `i16`
+
+abbrev pub zeroable-impl-ZeroBytes-for-i16-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-i16-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-i16-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `i32`
+
+abbrev pub zeroable-impl-ZeroBytes-for-i32-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-i32-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-i32-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `i64`
+
+abbrev pub zeroable-impl-ZeroBytes-for-i64-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-i64-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-i64-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `i128`
+
+abbrev pub zeroable-impl-ZeroBytes-for-i128-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-i128-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-i128-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `isize`
+
+abbrev pub zeroable-impl-ZeroBytes-for-isize-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-isize-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-isize-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `f32`
+
+abbrev pub zeroable-impl-ZeroBytes-for-f32-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-f32-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-f32-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `f64`
+
+abbrev pub zeroable-impl-ZeroBytes-for-f64-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-f64-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-f64-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
 
 -- ---- `bool`
 
@@ -214,11 +325,71 @@ abbrev pub zeroable-impl-ZeroBytes-for-A-zeros_are_valid-zeros_are_valid*-rest :
 zeroable-impl-ZeroBytes-for-A-zeros_are_valid-zeros_are_valid*-rest g _ _ =
     zeros_mean g.A.name g.A.decode g.A-ZeroBytes.model g.A-ZeroBytes.zero
 
+-- ---- `AtomicBool`
+
+abbrev pub zeroable-impl-ZeroBytes-for-AtomicBool-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-AtomicBool-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-AtomicBool-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `AtomicU8`
+
+abbrev pub zeroable-impl-ZeroBytes-for-AtomicU8-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-AtomicU8-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-AtomicU8-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `AtomicI8`
+
+abbrev pub zeroable-impl-ZeroBytes-for-AtomicI8-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-AtomicI8-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-AtomicI8-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `AtomicU16`
+
+abbrev pub zeroable-impl-ZeroBytes-for-AtomicU16-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-AtomicU16-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-AtomicU16-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `AtomicI16`
+
+abbrev pub zeroable-impl-ZeroBytes-for-AtomicI16-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-AtomicI16-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-AtomicI16-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `AtomicU32`
+
+abbrev pub zeroable-impl-ZeroBytes-for-AtomicU32-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-AtomicU32-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-AtomicU32-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `AtomicI32`
+
+abbrev pub zeroable-impl-ZeroBytes-for-AtomicI32-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-AtomicI32-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-AtomicI32-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
 -- ---- `AtomicU64`
 
 abbrev pub zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid :
     zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-given
 zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `AtomicI64`
+
+abbrev pub zeroable-impl-ZeroBytes-for-AtomicI64-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-AtomicI64-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-AtomicI64-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `AtomicUsize`
+
+abbrev pub zeroable-impl-ZeroBytes-for-AtomicUsize-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-AtomicUsize-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-AtomicUsize-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `AtomicIsize`
+
+abbrev pub zeroable-impl-ZeroBytes-for-AtomicIsize-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-AtomicIsize-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-AtomicIsize-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
 
 -- ---- `AtomicPtr<T>`
 
@@ -226,11 +397,71 @@ abbrev pub zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid :
     (g : _) → zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid-given g
 zeroable-impl-ZeroBytes-for-AtomicPtr-T-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
 
+-- ---- `Simd<u8, N>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Simd-u8-N-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Simd-u8-N-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Simd-u8-N-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `Simd<u16, N>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Simd-u16-N-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Simd-u16-N-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Simd-u16-N-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `Simd<u32, N>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Simd-u32-N-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Simd-u32-N-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Simd-u32-N-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
+
 -- ---- `Simd<u64, N>`
 
 abbrev pub zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid :
     (g : _) → zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid-given g
 zeroable-impl-ZeroBytes-for-Simd-u64-N-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `Simd<usize, N>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Simd-usize-N-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Simd-usize-N-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Simd-usize-N-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `Simd<i8, N>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Simd-i8-N-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Simd-i8-N-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Simd-i8-N-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `Simd<i16, N>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Simd-i16-N-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Simd-i16-N-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Simd-i16-N-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `Simd<i32, N>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Simd-i32-N-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Simd-i32-N-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Simd-i32-N-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `Simd<i64, N>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Simd-i64-N-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Simd-i64-N-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Simd-i64-N-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `Simd<f32, N>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Simd-f32-N-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Simd-f32-N-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Simd-f32-N-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `Simd<f64, N>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Simd-f64-N-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Simd-f64-N-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Simd-f64-N-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
 
 -- ---- `*const T` and `*mut T`
 

@@ -84,9 +84,10 @@ Then go through the `EDIT` lines.
 from RattleGenerated.Prelude use ThisTarget, ⊤
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
 from Rattle.bytemuck.specs.Lemmas {𝓁} use
-    ZeroField, a_bool, a_cell, a_char, a_manually_drop, a_maybe_uninit, a_phantom_data, a_phantom_pinned, a_pointer,
-    a_reverse, a_saturating, a_simd, a_struct, a_tuple, a_u64, a_unit, a_wrapping, an_array, an_atomic_ptr,
-    an_atomic_u64, an_unsafe_cell, field, first_promises
+    ZeroField, a_bool, a_cell, a_char, a_f32, a_f64, a_i128, a_i16, a_i32, a_i64, a_i8, a_isize, a_manually_drop,
+    a_maybe_uninit, a_phantom_data, a_phantom_pinned, a_pointer, a_reverse, a_saturating, a_simd, a_struct, a_tuple,
+    a_u128, a_u16, a_u32, a_u64, a_u8, a_unit, a_usize, a_wrapping, an_array, an_atomic, an_unsafe_cell, field,
+    first_promises
 use Rattle.MY_CRATE.contracts {𝓁} as MY_CRATE
 use Rattle.MY_CRATE.crate.given {𝓁} as given
 from RattleChecker.Starred {𝓁} use RestAfterCall
@@ -187,7 +188,10 @@ it has spaces.
 
 | Field type | Call | Zero | Model | List entry |
 |---|---|---|---|---|
-| `u64` | `u64::zeros_are_valid()` | `0` | `bytemuck.number 0` | `a_u64` |
+| `u8`, `u16`, `u32`, `u64`, `u128`, `usize` | `u64::zeros_are_valid()` | `0` | `bytemuck.number 0` | `a_u64` |
+| `i8`, `i16`, `i32`, `i64`, `i128`, `isize` | `i64::zeros_are_valid()` | `bytemuck.signed_zero` | `bytemuck.number 0` | `a_i64` |
+| `f32` | `f32::zeros_are_valid()` | `bytemuck.f32_zero` | `bytemuck.number 0` | `a_f32` |
+| `f64` | `f64::zeros_are_valid()` | `bytemuck.f64_zero` | `bytemuck.number 0` | `a_f64` |
 | `bool` | `bool::zeros_are_valid()` | `false` | `bytemuck.number 0` | `a_bool` |
 | `char` | `char::zeros_are_valid()` | `0` | `bytemuck.number 0` | `a_char` |
 | `()` | `<()>::zeros_are_valid()` | `tt` | `bytemuck.number 0` | `a_unit` |
@@ -202,10 +206,11 @@ it has spaces.
 | `ManuallyDrop<F>` | `ManuallyDrop::<F>::zeros_are_valid()` | `record { value = F-zero }` | `bytemuck.variant 0 [ F-model ]` | `a_manually_drop F-entry` |
 | `UnsafeCell<F>` | `UnsafeCell::<F>::zeros_are_valid()` | `F-zero` | `F-model` | `an_unsafe_cell F-entry` |
 | `Cell<F>` | `Cell::<F>::zeros_are_valid()` | `tt` | `bytemuck.number 0` | `a_cell F-entry` |
-| `AtomicU64` | `AtomicU64::zeros_are_valid()` | `tt` | `bytemuck.number 0` | `an_atomic_u64` |
-| `AtomicPtr<T>` (any `T`) | `AtomicPtr::<T>::zeros_are_valid()` | `tt` | `bytemuck.number 0` | `an_atomic_ptr` |
-| `Simd<u64, 4>` | `Simd::<u64, 4>::zeros_are_valid()` | `bytemuck.replicate 4 0` | `bytemuck.listed (bytemuck.replicate 4 (bytemuck.number 0))` | `a_simd a_u64 4` |
-| `Simd<u64, N>` (your `const N`) | `Simd::<u64, N>::zeros_are_valid()` | `bytemuck.replicate N 0` | `bytemuck.listed (bytemuck.replicate N (bytemuck.number 0))` | `a_simd a_u64 g.N` |
+| `AtomicU64`, and every other atomic integer | `AtomicU64::zeros_are_valid()` | `tt` | `bytemuck.number 0` | `an_atomic a_u64` |
+| `AtomicBool` | `AtomicBool::zeros_are_valid()` | `tt` | `bytemuck.number 0` | `an_atomic a_bool` |
+| `AtomicPtr<T>` (any `T`) | `AtomicPtr::<T>::zeros_are_valid()` | `tt` | `bytemuck.number 0` | `an_atomic a_pointer` |
+| `Simd<F, 4>` | `Simd::<F, 4>::zeros_are_valid()` | `bytemuck.replicate 4 F-zero` | `bytemuck.listed (bytemuck.replicate 4 F-model)` | `a_simd F-entry 4` |
+| `Simd<F, N>` (your `const N`) | `Simd::<F, N>::zeros_are_valid()` | `bytemuck.replicate N F-zero` | `bytemuck.listed (bytemuck.replicate N F-model)` | `a_simd F-entry g.N` |
 | `*const T` (any `T`) | `<*const T>::zeros_are_valid()` | `bytemuck.null` | `bytemuck.pointer_model bytemuck.null` | `a_pointer` |
 | `*mut T` (any `T`) | `<*mut T>::zeros_are_valid()` | `bytemuck.null` | `bytemuck.pointer_model bytemuck.null` | `a_pointer` |
 | `PhantomData<T>` (your type parameter) | `PhantomData::<T>::zeros_are_valid()` | `record {}` | `bytemuck.variant 0 []` | `a_phantom_data g.T` |
@@ -217,7 +222,10 @@ it has spaces.
 | `Player<F>` (your own) | `Player::<F>::zeros_are_valid()` | `record { id = 0; score = F-zero }` | `bytemuck.variant 0 [ bytemuck.number 0, F-model ]` | `a_struct (MY_CRATE.Player-source D F-entry.type) [ a_u64, F-entry ] (record { id = 0; score = F-zero })` |
 | `Pos` (your own, no parameters) | `Pos::zeros_are_valid()` | `record { x = 0; y = 0 }` | `bytemuck.variant 0 [ bytemuck.number 0, bytemuck.number 0 ]` | `a_struct (MY_CRATE.Pos-source D) [ a_u64, a_u64 ] (record { x = 0; y = 0 })` |
 
+- For another number, change `u64` or `i64` to its name in the call and the list entry: `u8::zeros_are_valid()` and `a_u8`, or
+  `AtomicU8::zeros_are_valid()` and `an_atomic a_u8`.
 - In a list entry, write `g.T-ZeroBytes.zero` where the Rust file says `T-ZeroBytes.zero`.
-- For `Simd<u64, N>`, your struct and both impls also need `where LaneCount<N>: SupportedLaneCount`.
+- In a `Simd`, `F` can be any number except `isize`, `u128` and `i128`, which Rattle doesn't allow as lanes. For `Simd<F, N>`,
+  your struct and both impls also need `where LaneCount<N>: SupportedLaneCount`.
 - Your own struct has to be `Zeroable` itself first. Its zero and model are the ones you gave it, and `a_struct` takes its
   `-source`, its list, and its zero. If it's in a module, write `MY_CRATE.shapes-Player-source`.
