@@ -5,25 +5,35 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌
+use Rattle.bytemuck.crate.invariants {𝓁} as invariants
 use Rattle.bytemuck.crate.needs {𝓁} as needs
+use Rattle.core.contracts {𝓁} as core
 from Rattle.bytemuck.specs use copies, zeros_mean
+from Rattle.bytemuck.specs.Lemmas {𝓁} use
+    ReadsZeros, a_tuple, each_copy, field, free, making_promise, next_promise, struct_reads_each, struct_returns
+from Rattle.core.specs.Lemmas.Objects.Tails.Structs use IsStruct, is_struct
 from Rattle.core.specs.Lemmas.Unsafe.Slices {𝓁} use slices_used
 from Rattle.core.specs.Unsafe.Zeroed {𝓁} use zeros, zeros_as
 from RattleAssertions.Assertion {𝓁} use Resources, emp, ◌∗◌, ◌⊢◌
 from RattleAssertions.Quantifiers use exists, truth
+from RattleChecker.Starred {𝓁} use CallExchange
+from RattleDescriptions.Tuple {𝓁} use tuple_type
+from RattleDescriptions.Derived {𝓁} use arguments_of
+from RattleGenerated.Logic.Types.Forms {𝓁} use no_layout
 from RattleIntegers.Integer use pos
 from RattleLanguage.Layout use Layout, layout_of
 from RattleLanguage.Layout.Scalars use int_layout
 from RattleLanguage.Layout.Shapes use decode_fields, elements
 from RattleLanguage.Options use bind, is_some
 from RattleLanguage.Syntax use IntTy, Ty
-from RattleLanguage.Types use Concrete, array_of
-from RattleLanguage.Value use Value, aggregate, from_bits, next_value, to_values
+from RattleLanguage.Types use Concrete, array_of, maybe_uninit_of
+from RattleLanguage.Value use Value, aggregate, from_bits, next_value, no_values, to_values
 from RattleOwnership.Builtin {𝓁} use HasBuiltins
 from RattleOwnership.Ends use Ends
-from RattleOwnership.Formula {𝓁} use Formula
+from RattleOwnership.Formula {𝓁} use Formula, ftrue
+from RattleOwnership.Lifetime use Lifetime
 from RattleOwnership.Meaning {𝓁} use mean, own
-from RattleOwnership.Model use Model, listed, nil, number, pair
+from RattleOwnership.Model use Model, listed, nil, number
 from RattleOwnership.Name {𝓁} use Name, concrete_of
 from RattleOwnership.References use decode_list
 from RattleOwnership.Setting {𝓁} use
@@ -32,20 +42,26 @@ from RattleOwnership.Slice {𝓁} use Array
 from RattleOwnership.Source {𝓁} use SourceType, unsigned_source
 from RattleOwnership.Values use HasLayout, int_type, layout_for
 from RattleSep.Places.Arrays {𝓁} use array_size, array_within, element_layout
+from RattleSep.Places.Laws {𝓁} use maybe_uninit_is
 from RattleSep.Places.Offsets {𝓁} use array_is
-from RattleSep.Places.Typing use has_layout_if, is_layout_for, layout_is
+from RattleSep.Places.Typing use
+    field_has_layout, has_layout_if, is_layout_for, layout_is, the_variant
 from RattleSep.Statements.Effects {𝓁} use zero_is_read
 from RattleSpecs.Contract {𝓁} use the_logic
 from RattleSpecs.Proofs.SepAssertion {𝓁} use
     add_emp, alone, along, assoc', comm, first, forget, itself, mono, second, ◌⨾◌
 from RattleSpecs.Proofs.SepObtaining use obtain
-from RattleSpecs.Proofs.SepQuantifiers use choosing, for_all, for_each, for_each_beside, give, picking
+from RattleSpecs.Proofs.SepQuantifiers use
+    choosing, for_all, for_each, for_each_beside, give, picking
 from RattleSpecs.Proofs.SepScript {𝓁} use begin, by, entailed, finish, have, ◌>>=◌, ◌>>◌
+from RattleStatements.Proofs.Calls {𝓁} use known_by
 from RattleTypes.Builtin.Owned {𝓁} use scalar_in
 from RattleTypes.Observing use observed_mono
 from RattleTypes.Slice {𝓁} use HasSlices
 from RattleTypes.Slice.Arrays {𝓁} use array_in, own_elements
+from RattleTypes.Rules.Ownership {𝓁} use pack
 from RattleTyping.Entry {𝓁} use Entry
+from RattleTyping.Givens {𝓁} use use_among
 from native.List use length-replicate, replicate
 from std.Bool use false, true
 from std.List use List, [], ◌∷◌
@@ -82,11 +98,6 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ where
   repeated {P} n (suc k) one =
       let e : suc k * n ≡ n + k * n = grind in
       along (λ i. mean (copies i P)) e ⨾ split P n (k * n) ⨾ mono one (repeated n k one)
-
-  -- What costs nothing can be had any number of times.
-  free : {P : Formula} (n : ℕ) → emp ⊢ mean P → emp ⊢ mean (copies n P)
-  free zero one = itself
-  free (suc n) one = add_emp ⨾ mono one (free n one)
 
   -- If a contract sees each element as `value`, it sees the array as `n` of them.
   decode_same : {A : Type 0} (decode : Ends → Model → A) (π : Ends) (m : Model) (value : A) (n : ℕ)
@@ -150,18 +161,68 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
           picking _ (z.0 * count, element_layout z.1)
           ⨾ repeated count z.0 (zeros_are_an_array T.name m count z.1))
 
+  -- ---- Structs with one field
+
+  -- If a W fits in memory, so does a T, and if zeros are read as the T `v`, they are read as the W `wrap v`.
+  abbrev Inside : (t w : Concrete) (wrap : Value → Value) → Type 0
+  Inside t w wrap = HasLayout w → HasLayout t × ((v : Value) → ReadsZeros t v → ReadsZeros w (wrap v))
+
+  -- The struct `c` whose one field is `v`.
+  abbrev holding : Concrete → Value → Value
+  holding c v = aggregate c 0 (next_value v no_values)
+
+  -- A struct with one field is such a W.
+  wraps : {t w : Concrete} → IsStruct w [ t ] → Inside t w (holding w)
+  wraps it h =
+      (field_has_layout h (the_variant it.fields 0 refl) 0 refl,
+        λ v reads. struct_reads_each _ [ v ] it h (reads, tt))
+
+  -- A struct in a struct.
+  inside_both : {a b c : Concrete} {f g : Value → Value}
+      → Inside a b f → Inside b c g → Inside a c (λ v. g (f v))
+  inside_both ab bc h =
+      let (hb, reads_c) = bc h in
+      let (ha, reads_b) = ab hb in
+      (ha, λ v reads. reads_c _ (reads_b v reads))
+
+  -- So the promise for `T` gives the promise for a type W that is a struct around it. `packs` says that
+  -- owning the `T` is owning the W, and `sees` that a contract sees the W as `wrapped`.
+  struct_of_zeros : (T W : SourceType) {wrap : Value → Value} {m n : Model}
+      → Inside (concrete_of T.name) (concrete_of W.name) wrap
+      → ((v : Value) → own T.name m v ⊢ own W.name n (wrap v))
+      → (value : T.Value) (wrapped : W.Value)
+      → ((π : Ends) → T.decode π m ≡ value → W.decode π n ≡ wrapped)
+      → mean (zeros_mean T.name T.decode m value)
+        ⊢ mean (zeros_mean W.name W.decode n wrapped)
+  struct_of_zeros T W inside packs value wrapped sees =
+      mono
+        (for_each λ same. give λ π. sees π (same π))
+        (for_all λ z.
+          picking _ (z.0, (inside z.1).0)
+          ⨾ each_copy z.0 (for_each λ v.
+            choosing _ (_, (inside z.1).1 v.0 v.1) (packs v.0)))
+
+  -- ---- Calling `zeros_are_valid`
+
+  -- The call takes nothing, and hands over the promise P.
+  taking_promise : {during : Lifetime} {Known : Ends → Type 𝓁} {Ensured : Model → Ends → Type 𝓁}
+      {Learned : (new result : Model) → Ends → Type 𝓁} {P : Formula}
+      → ((new result : Model) (π : Ends) → Learned new result π)
+      → CallExchange during Known ftrue ftrue Ensured (λ _ _. P) Learned (λ _. P)
+  taking_promise learned = record {
+    kept = emp;
+    gives = λ _ _. entailed (mono itself (second _ ⨾ alone));
+    takes = λ result _ _ _.
+        entailed (mono itself (choosing _ nil (mono (observed_mono λ π _. learned nil result π) (first _))));
+  }
+
   -- ---- `Zeroable::zeroed`, once for every type
 
-  -- The call of `Self::zeros_are_valid()` takes nothing, and hands over the promise.
   pub zeroable-Zeroable-zeroed-zeros_are_valid* :
       (e : Entry needs.zeroable-Zeroable-zeroed-subject)
       → needs.zeroable-Zeroable-zeroed-zeros_are_valid*-goal e
-  zeroable-Zeroable-zeroed-zeros_are_valid* _ _ _ _ _ _ _ = record {
-    kept = emp;
-    gives = λ _ _. entailed (mono itself (second _ ⨾ alone));
-    takes = λ _ _ _ _.
-        entailed (mono itself (choosing _ nil (mono (observed_mono λ _ _. (tt, tt)) (first _))));
-  }
+  zeroable-Zeroable-zeroed-zeros_are_valid* _ _ _ _ _ _ _ =
+      taking_promise λ _ _ _. (tt, tt)
 
   -- The call of `core::mem::zeroed()` asks for one value. It may, since a function only starts if its result
   -- fits in memory (`e.starts`). The other half of the promise says what the result is.
@@ -204,9 +265,7 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
       → needs.zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-returns*-goal e
   zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-returns* _ _ _ = record {
     same_locals = refl;
-    steps = entailed (
-        mono itself (choosing _ (pair nil nil)
-          (mono (observed_mono λ _ _. (refl, tt)) (mono zeros_are_a_u64 itself))));
+    steps = entailed (making_promise (λ _. (refl, tt)) zeros_are_a_u64);
   }
 
   -- ---- `[T; N]`
@@ -214,12 +273,8 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
   pub zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-zeros_are_valid* :
       (e : Entry needs.zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-subject)
       → needs.zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-zeros_are_valid*-goal e
-  zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-zeros_are_valid* _ _ _ _ _ _ _ = record {
-    kept = emp;
-    gives = λ _ _. entailed (mono itself (second _ ⨾ alone));
-    takes = λ _ _ _ _.
-        entailed (mono itself (choosing _ nil (mono (observed_mono λ _ _. (tt, tt)) (first _))));
-  }
+  zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-zeros_are_valid* _ _ _ _ _ _ _ =
+      taking_promise λ _ _ _. (tt, tt)
 
   pub zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-returns* :
       (e : Entry needs.zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-subject)
@@ -230,8 +285,556 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
       let it = e.generics in
       record {
         same_locals = refl;
-        steps = entailed (
-            mono itself (choosing _ (pair nil nil)
-              (mono (observed_mono λ _ _. (refl, tt))
-                (mono (arrays_of_zeros it.T it.T-ZeroBytes.model it.T-ZeroBytes.zero it.N) itself))));
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            arrays_of_zeros it.T it.T-ZeroBytes.model it.T-ZeroBytes.zero it.N));
+      }
+
+  -- ---- `Wrapping<T>`
+
+  pub zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-zeros_are_valid* _ _ _ _ _ _ _ =
+      taking_promise λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-returns* e _ _ =
+      let it = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            alone
+            ⨾ struct_returns e (core.num-wrappers-Wrapping-source S.declarations it.T)
+                (core.num-wrappers-Wrapping-type no_layout)
+                [ field it.T it.T-ZeroBytes.model it.T-ZeroBytes.zero ]
+                refl refl refl refl (λ _ _. tt) λ _ same i. record { field-0 = same.0 i }));
+      }
+
+  -- ---- `Saturating<T>`
+
+  pub zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-zeros_are_valid* _ _ _ _ _ _ _ =
+      taking_promise λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-returns* e _ _ =
+      let it = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            alone
+            ⨾ struct_returns e (core.num-wrappers-Saturating-source S.declarations it.T)
+                (core.num-wrappers-Saturating-type no_layout)
+                [ field it.T it.T-ZeroBytes.model it.T-ZeroBytes.zero ]
+                refl refl refl refl (λ _ _. tt) λ _ same i. record { field-0 = same.0 i }));
+      }
+
+  -- ---- `Reverse<T>`
+
+  pub zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-zeros_are_valid* _ _ _ _ _ _ _ =
+      taking_promise λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-returns* e _ _ =
+      let it = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            alone
+            ⨾ struct_returns e (core.cmp-Reverse-source S.declarations it.T)
+                (core.cmp-Reverse-type no_layout)
+                [ field it.T it.T-ZeroBytes.model it.T-ZeroBytes.zero ]
+                refl refl refl refl (λ _ _. tt) λ _ same i. record { field-0 = same.0 i }));
+      }
+
+  -- ---- `ManuallyDrop<T>`
+
+  pub zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-zeros_are_valid* _ _ _ _ _ _ _ =
+      taking_promise λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-returns* e _ _ =
+      let it = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            alone
+            ⨾ struct_returns e (core.mem-manually_drop-ManuallyDrop-source S.declarations it.T)
+                (core.mem-manually_drop-ManuallyDrop-type no_layout)
+                [ field it.T it.T-ZeroBytes.model it.T-ZeroBytes.zero ]
+                refl refl refl refl (λ _ _. tt) λ _ same i. record { value = same.0 i }));
+      }
+
+  -- ---- `UnsafeCell<T>`
+
+  pub zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-zeros_are_valid* _ _ _ _ _ _ _ =
+      taking_promise λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-returns* e _ _ =
+      let uses = needs.zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-subject.uses in
+      let has = use_among e.basics e.budget.callees uses e.uses_hold in
+      let K = known_by e.basics e.budget.callees uses e.uses_hold in
+      let it = e.generics in
+      let W = core.cell-UnsafeCell-source S.declarations it.T in
+      let is_wrapper = is_struct K refl refl in
+      let packs = λ (m : Model) (v : Value).
+        choosing _ (v, refl) itself
+        ⨾ pack m _ (has core.cell-UnsafeCell-ownership refl)
+            (concrete_of W.name) (arguments_of W.name) in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            struct_of_zeros it.T W (wraps is_wrapper)
+              (packs it.T-ZeroBytes.model) it.T-ZeroBytes.zero _ λ _ same. same));
+      }
+
+  -- ---- `Cell<T>`
+
+  pub zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-zeros_are_valid* _ _ _ _ _ _ _ =
+      taking_promise λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-returns* e _ _ =
+      let uses = needs.zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-subject.uses in
+      let has = use_among e.basics e.budget.callees uses e.uses_hold in
+      let K = known_by e.basics e.budget.callees uses e.uses_hold in
+      let it = e.generics in
+      let W = core.cell-plain_cell-Cell-source S.declarations it.T in
+      let I = core.cell-UnsafeCell-source S.declarations it.T in
+      let is_inner = is_struct {types = [ concrete_of it.T.name ]} K refl refl in
+      let is_wrapper = is_struct {types = [ concrete_of I.name ]} K refl refl in
+      let packs = λ (m : Model) (v : Value).
+        choosing _ m itself
+        ⨾ pack (number 0) (holding (concrete_of W.name) (holding (concrete_of I.name) v))
+            (has core.cell-plain_cell-Cell-ownership refl)
+            (concrete_of W.name) (arguments_of W.name) in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            struct_of_zeros it.T W (inside_both (wraps is_inner) (wraps is_wrapper))
+              (packs it.T-ZeroBytes.model) it.T-ZeroBytes.zero _ λ _ _. refl));
+      }
+
+  -- ---- `(A,)`
+
+  pub zeroable-impl-ZeroBytes-for-A-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-A-zeros_are_valid-zeros_are_valid* _ _ _ _ _ _ _ =
+      taking_promise λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-A-zeros_are_valid-returns* e _ _ =
+      let it = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            alone
+            ⨾ struct_returns e (a_tuple [ field it.A it.A-ZeroBytes.model it.A-ZeroBytes.zero ]).type
+                (tuple_type _ 1 no_layout)
+                [ field it.A it.A-ZeroBytes.model it.A-ZeroBytes.zero ]
+                refl refl refl refl (λ _ _. tt) λ _ same i. same.0 i));
+      }
+
+  -- ---- `(A, B)`
+
+  pub zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-zeros_are_valid* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_2 e.generics) 0 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-zeros_are_valid-2* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-zeros_are_valid-2*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-zeros_are_valid-2* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_2 e.generics) 1 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-returns* e _ _ =
+      let g = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            struct_returns e (a_tuple (invariants.fields_2 g)).type (tuple_type _ 2 no_layout)
+              (invariants.fields_2 g) refl refl refl refl (λ _ _. tt)
+              λ _ same i.
+              (same.0 i, same.1.0 i)));
+      }
+
+  -- ---- `(A, B, C)`
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_3 e.generics) 0 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid-2* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid-2*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid-2* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_3 e.generics) 1 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid-3* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid-3*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid-3* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_3 e.generics) 2 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-returns* e _ _ =
+      let g = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            struct_returns e (a_tuple (invariants.fields_3 g)).type (tuple_type _ 3 no_layout)
+              (invariants.fields_3 g) refl refl refl refl (λ _ _. tt)
+              λ _ same i.
+              (same.0 i, same.1.0 i, same.1.1.0 i)));
+      }
+
+  -- ---- `(A, B, C, D)`
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_4 e.generics) 0 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-2* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-2*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-2* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_4 e.generics) 1 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-3* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-3*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-3* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_4 e.generics) 2 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-4* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-4*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-4* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_4 e.generics) 3 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-returns* e _ _ =
+      let g = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            struct_returns e (a_tuple (invariants.fields_4 g)).type (tuple_type _ 4 no_layout)
+              (invariants.fields_4 g) refl refl refl refl (λ _ _. tt)
+              λ _ same i.
+              (same.0 i, same.1.0 i, same.1.1.0 i, same.1.1.1.0 i)));
+      }
+
+  -- ---- `(A, B, C, D, E)`
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_5 e.generics) 0 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-2* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-2*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-2* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_5 e.generics) 1 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-3* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-3*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-3* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_5 e.generics) 2 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-4* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-4*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-4* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_5 e.generics) 3 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-5* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-5*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-5* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_5 e.generics) 4 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-returns* e _ _ =
+      let g = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            struct_returns e (a_tuple (invariants.fields_5 g)).type (tuple_type _ 5 no_layout)
+              (invariants.fields_5 g) refl refl refl refl (λ _ _. tt)
+              λ _ same i.
+              (same.0 i, same.1.0 i, same.1.1.0 i, same.1.1.1.0 i, same.1.1.1.1.0 i)));
+      }
+
+  -- ---- `(A, B, C, D, E, F)`
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_6 e.generics) 0 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-2* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-2*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-2* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_6 e.generics) 1 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-3* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-3*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-3* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_6 e.generics) 2 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-4* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-4*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-4* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_6 e.generics) 3 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-5* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-5*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-5* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_6 e.generics) 4 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-6* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-6*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-6* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_6 e.generics) 5 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-returns* e _ _ =
+      let g = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            struct_returns e (a_tuple (invariants.fields_6 g)).type (tuple_type _ 6 no_layout)
+              (invariants.fields_6 g) refl refl refl refl (λ _ _. tt)
+              λ _ same i.
+              (same.0 i, same.1.0 i, same.1.1.0 i, same.1.1.1.0 i, same.1.1.1.1.0 i, same.1.1.1.1.1.0 i)));
+      }
+
+  -- ---- `(A, B, C, D, E, F, G)`
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_7 e.generics) 0 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-2* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-2*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-2* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_7 e.generics) 1 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-3* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-3*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-3* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_7 e.generics) 2 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-4* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-4*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-4* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_7 e.generics) 3 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-5* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-5*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-5* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_7 e.generics) 4 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-6* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-6*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-6* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_7 e.generics) 5 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-7* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-7*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-7* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_7 e.generics) 6 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-returns* e _ _ =
+      let g = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            struct_returns e (a_tuple (invariants.fields_7 g)).type (tuple_type _ 7 no_layout)
+              (invariants.fields_7 g) refl refl refl refl (λ _ _. tt)
+              λ _ same i.
+              (same.0 i, same.1.0 i, same.1.1.0 i, same.1.1.1.0 i, same.1.1.1.1.0 i, same.1.1.1.1.1.0 i, same.1.1.1.1.1.1.0 i)));
+      }
+
+  -- ---- `(A, B, C, D, E, F, G, H)`
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_8 e.generics) 0 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-2* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-2*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-2* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_8 e.generics) 1 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-3* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-3*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-3* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_8 e.generics) 2 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-4* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-4*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-4* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_8 e.generics) 3 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-5* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-5*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-5* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_8 e.generics) 4 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-6* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-6*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-6* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_8 e.generics) 5 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-7* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-7*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-7* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_8 e.generics) 6 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-8* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-8*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-8* e _ _ _ _ _ _ =
+      next_promise (invariants.fields_8 e.generics) 7 refl λ _ _ _. (tt, tt)
+
+  pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-returns* e _ _ =
+      let g = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            struct_returns e (a_tuple (invariants.fields_8 g)).type (tuple_type _ 8 no_layout)
+              (invariants.fields_8 g) refl refl refl refl (λ _ _. tt)
+              λ _ same i.
+              (same.0 i, same.1.0 i, same.1.1.0 i, same.1.1.1.0 i, same.1.1.1.1.0 i, same.1.1.1.1.1.0 i, same.1.1.1.1.1.1.0 i, same.1.1.1.1.1.1.1.0 i)));
+      }
+
+  -- ---- `AtomicU64`
+
+  pub zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-returns* e _ _ =
+      let uses = needs.zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-subject.uses in
+      let has = use_among e.basics e.budget.callees uses e.uses_hold in
+      let K = known_by e.basics e.budget.callees uses e.uses_hold in
+      let T = unsigned_source IntTy.u64 in
+      let I = core.cell-UnsafeCell-source S.declarations T in
+      let W = core.sync-atomic-plain-Atomic-source S.declarations T in
+      let is_inner = is_struct {types = [ concrete_of T.name ]} K refl refl in
+      let is_wrapper = is_struct {types = [ concrete_of I.name ]} K refl refl in
+      let packs = λ (v : Value).
+        forget ⨾ give refl
+        ⨾ pack (number 0) (holding (concrete_of W.name) (holding (concrete_of I.name) v))
+            (has core.sync-atomic-plain-Atomic-ownership refl)
+            (concrete_of W.name) (arguments_of W.name) in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (
+            zeros_are_a_u64
+            ⨾ struct_of_zeros T W (inside_both (wraps is_inner) (wraps is_wrapper)) packs 0 _ λ _ _. refl));
+      }
+
+  -- ---- `MaybeUninit<T>`
+
+  pub zeroable-impl-ZeroBytes-for-MaybeUninit-T-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable-impl-ZeroBytes-for-MaybeUninit-T-zeros_are_valid-subject)
+      → needs.zeroable-impl-ZeroBytes-for-MaybeUninit-T-zeros_are_valid-returns*-goal e
+  zeroable-impl-ZeroBytes-for-MaybeUninit-T-zeros_are_valid-returns* e _ _ =
+      let uses = needs.zeroable-impl-ZeroBytes-for-MaybeUninit-T-zeros_are_valid-subject.uses in
+      let has = use_among e.basics e.budget.callees uses e.uses_hold in
+      let K = known_by e.basics e.budget.callees uses e.uses_hold in
+      let T = e.generics.T in
+      let is_wrapper = is_struct {types = [ maybe_uninit_of (concrete_of T.name) ]} K refl refl in
+      let W = core.mem-maybe_uninit-MaybeUninit-source S.declarations T in
+      let zeros_are_any : emp ⊢ mean (zeros_mean W.name W.decode (number 0) none) =
+        add_emp ⨾ mono (give λ _. refl)
+          (for_all λ z.
+            let fits = (wraps is_wrapper z.1).0 in
+            free z.0
+              (choosing _
+                (_, (wraps is_wrapper z.1).1 _ (ap (λ (l : Layout). l.decode zeros) (maybe_uninit_is fits).1))
+                (pack (number 0) _ (has core.mem-maybe_uninit-MaybeUninit-ownership refl)
+                  (concrete_of W.name) (arguments_of W.name)))) in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) zeros_are_any);
       }

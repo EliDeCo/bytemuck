@@ -5,19 +5,52 @@
 from RattleGenerated.Prelude use ThisTarget, ⊤
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
 from Rattle.bytemuck.contracts {𝓁} use
+    zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-contract,
+    zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-contract,
+    zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-contract,
+    zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-contract,
+    zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-contract,
+    zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-contract,
+    zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-contract,
+    zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-contract,
+    zeroable-impl-ZeroBytes-for-A-zeros_are_valid-contract,
+    zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-contract,
+    zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-contract,
+    zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-contract,
+    zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-contract,
+    zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-contract,
     zeroable-Zeroable-zeroed-contract, zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-contract
 from Rattle.bytemuck.crate.given {𝓁} use
+    zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-A-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-given,
     zeroable-Zeroable-zeroed-given, zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-MaybeUninit-T-zeros_are_valid-given,
+    zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-u64-zeros_are_valid-given
 from Rattle.bytemuck.specs use zeros_mean
+from Rattle.bytemuck.specs.Lemmas {𝓁} use ZeroField, field, first_promises
 from RattleChecker.Starred {𝓁} use RestAfterCall
 from RattleLanguage.Types use Declarations
 from RattleOwnership.Formula {𝓁} use ftrue
+from std.List use List, [], ◌∷◌
 from std.Path use ◌≡◌
 
 -- ---- `Zeroable::zeroed`
 
-abbrev pub zeroable-Zeroable-zeroed : (g : _) → zeroable-Zeroable-zeroed-given g
+abbrev pub zeroable-Zeroable-zeroed :
+    (g : _) → zeroable-Zeroable-zeroed-given g
 zeroable-Zeroable-zeroed g = record {
   zeros_are_valid*-ensures = λ _. ⊤;
   zeroed-ghosts = record { model = g.Self-ZeroBytes.model };
@@ -55,3 +88,442 @@ abbrev pub zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-zeros_are_valid*-rest
     ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-contract
 zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-zeros_are_valid*-rest g _ _ =
     zeros_mean g.T.name g.T.decode g.T-ZeroBytes.model g.T-ZeroBytes.zero
+
+-- ---- `Wrapping<T>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-Wrapping-T-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    zeros_mean g.T.name g.T.decode g.T-ZeroBytes.model g.T-ZeroBytes.zero
+
+-- ---- `Saturating<T>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    zeros_mean g.T.name g.T.decode g.T-ZeroBytes.model g.T-ZeroBytes.zero
+
+-- ---- `Reverse<T>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    zeros_mean g.T.name g.T.decode g.T-ZeroBytes.model g.T-ZeroBytes.zero
+
+-- ---- `ManuallyDrop<T>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-ManuallyDrop-T-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    zeros_mean g.T.name g.T.decode g.T-ZeroBytes.model g.T-ZeroBytes.zero
+
+-- ---- `UnsafeCell<T>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-UnsafeCell-T-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    zeros_mean g.T.name g.T.decode g.T-ZeroBytes.model g.T-ZeroBytes.zero
+
+-- ---- `Cell<T>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-Cell-T-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    zeros_mean g.T.name g.T.decode g.T-ZeroBytes.model g.T-ZeroBytes.zero
+
+-- ---- `(A,)`
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-A-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-A-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    zeros_mean g.A.name g.A.decode g.A-ZeroBytes.model g.A-ZeroBytes.zero
+
+-- ---- `AtomicU64`
+
+abbrev pub zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid :
+    zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid-given
+zeroable-impl-ZeroBytes-for-AtomicU64-zeros_are_valid = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `MaybeUninit<T>`
+
+abbrev pub zeroable-impl-ZeroBytes-for-MaybeUninit-T-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-MaybeUninit-T-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-MaybeUninit-T-zeros_are_valid _ = record { returns*-requires = λ _. ⊤ }
+
+-- ---- `(A, B)`
+
+abbrev pub fields_2 : zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-contract.Generics → List ZeroField
+fields_2 g = [
+  field g.A g.A-ZeroBytes.model g.A-ZeroBytes.zero,
+  field g.B g.B-ZeroBytes.model g.B-ZeroBytes.zero
+]
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  zeros_are_valid-2*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    first_promises 1 (fields_2 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-zeros_are_valid-2*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-zeros_are_valid-2*-rest g _ _ =
+    first_promises 2 (fields_2 g)
+
+-- ---- `(A, B, C)`
+
+abbrev pub fields_3 : zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-contract.Generics → List ZeroField
+fields_3 g = [
+  field g.A g.A-ZeroBytes.model g.A-ZeroBytes.zero,
+  field g.B g.B-ZeroBytes.model g.B-ZeroBytes.zero,
+  field g.C g.C-ZeroBytes.model g.C-ZeroBytes.zero
+]
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  zeros_are_valid-2*-ensures = λ _. ⊤;
+  zeros_are_valid-3*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    first_promises 1 (fields_3 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid-2*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid-2*-rest g _ _ =
+    first_promises 2 (fields_3 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid-3*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-zeros_are_valid-3*-rest g _ _ =
+    first_promises 3 (fields_3 g)
+
+-- ---- `(A, B, C, D)`
+
+abbrev pub fields_4 : zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-contract.Generics → List ZeroField
+fields_4 g = [
+  field g.A g.A-ZeroBytes.model g.A-ZeroBytes.zero,
+  field g.B g.B-ZeroBytes.model g.B-ZeroBytes.zero,
+  field g.C g.C-ZeroBytes.model g.C-ZeroBytes.zero,
+  field g.D g.D-ZeroBytes.model g.D-ZeroBytes.zero
+]
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  zeros_are_valid-2*-ensures = λ _. ⊤;
+  zeros_are_valid-3*-ensures = λ _. ⊤;
+  zeros_are_valid-4*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    first_promises 1 (fields_4 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-2*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-2*-rest g _ _ =
+    first_promises 2 (fields_4 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-3*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-3*-rest g _ _ =
+    first_promises 3 (fields_4 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-4*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-zeros_are_valid-4*-rest g _ _ =
+    first_promises 4 (fields_4 g)
+
+-- ---- `(A, B, C, D, E)`
+
+abbrev pub fields_5 : zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-contract.Generics → List ZeroField
+fields_5 g = [
+  field g.A g.A-ZeroBytes.model g.A-ZeroBytes.zero,
+  field g.B g.B-ZeroBytes.model g.B-ZeroBytes.zero,
+  field g.C g.C-ZeroBytes.model g.C-ZeroBytes.zero,
+  field g.D g.D-ZeroBytes.model g.D-ZeroBytes.zero,
+  field g.E g.E-ZeroBytes.model g.E-ZeroBytes.zero
+]
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  zeros_are_valid-2*-ensures = λ _. ⊤;
+  zeros_are_valid-3*-ensures = λ _. ⊤;
+  zeros_are_valid-4*-ensures = λ _. ⊤;
+  zeros_are_valid-5*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    first_promises 1 (fields_5 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-2*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-2*-rest g _ _ =
+    first_promises 2 (fields_5 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-3*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-3*-rest g _ _ =
+    first_promises 3 (fields_5 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-4*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-4*-rest g _ _ =
+    first_promises 4 (fields_5 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-5*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-zeros_are_valid-zeros_are_valid-5*-rest g _ _ =
+    first_promises 5 (fields_5 g)
+
+-- ---- `(A, B, C, D, E, F)`
+
+abbrev pub fields_6 : zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-contract.Generics → List ZeroField
+fields_6 g = [
+  field g.A g.A-ZeroBytes.model g.A-ZeroBytes.zero,
+  field g.B g.B-ZeroBytes.model g.B-ZeroBytes.zero,
+  field g.C g.C-ZeroBytes.model g.C-ZeroBytes.zero,
+  field g.D g.D-ZeroBytes.model g.D-ZeroBytes.zero,
+  field g.E g.E-ZeroBytes.model g.E-ZeroBytes.zero,
+  field g.F g.F-ZeroBytes.model g.F-ZeroBytes.zero
+]
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  zeros_are_valid-2*-ensures = λ _. ⊤;
+  zeros_are_valid-3*-ensures = λ _. ⊤;
+  zeros_are_valid-4*-ensures = λ _. ⊤;
+  zeros_are_valid-5*-ensures = λ _. ⊤;
+  zeros_are_valid-6*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    first_promises 1 (fields_6 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-2*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-2*-rest g _ _ =
+    first_promises 2 (fields_6 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-3*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-3*-rest g _ _ =
+    first_promises 3 (fields_6 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-4*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-4*-rest g _ _ =
+    first_promises 4 (fields_6 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-5*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-5*-rest g _ _ =
+    first_promises 5 (fields_6 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-6*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-zeros_are_valid-zeros_are_valid-6*-rest g _ _ =
+    first_promises 6 (fields_6 g)
+
+-- ---- `(A, B, C, D, E, F, G)`
+
+abbrev pub fields_7 : zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-contract.Generics → List ZeroField
+fields_7 g = [
+  field g.A g.A-ZeroBytes.model g.A-ZeroBytes.zero,
+  field g.B g.B-ZeroBytes.model g.B-ZeroBytes.zero,
+  field g.C g.C-ZeroBytes.model g.C-ZeroBytes.zero,
+  field g.D g.D-ZeroBytes.model g.D-ZeroBytes.zero,
+  field g.E g.E-ZeroBytes.model g.E-ZeroBytes.zero,
+  field g.F g.F-ZeroBytes.model g.F-ZeroBytes.zero,
+  field g.G g.G-ZeroBytes.model g.G-ZeroBytes.zero
+]
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  zeros_are_valid-2*-ensures = λ _. ⊤;
+  zeros_are_valid-3*-ensures = λ _. ⊤;
+  zeros_are_valid-4*-ensures = λ _. ⊤;
+  zeros_are_valid-5*-ensures = λ _. ⊤;
+  zeros_are_valid-6*-ensures = λ _. ⊤;
+  zeros_are_valid-7*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    first_promises 1 (fields_7 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-2*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-2*-rest g _ _ =
+    first_promises 2 (fields_7 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-3*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-3*-rest g _ _ =
+    first_promises 3 (fields_7 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-4*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-4*-rest g _ _ =
+    first_promises 4 (fields_7 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-5*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-5*-rest g _ _ =
+    first_promises 5 (fields_7 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-6*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-6*-rest g _ _ =
+    first_promises 6 (fields_7 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-7*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-zeros_are_valid-zeros_are_valid-7*-rest g _ _ =
+    first_promises 7 (fields_7 g)
+
+-- ---- `(A, B, C, D, E, F, G, H)`
+
+abbrev pub fields_8 : zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-contract.Generics → List ZeroField
+fields_8 g = [
+  field g.A g.A-ZeroBytes.model g.A-ZeroBytes.zero,
+  field g.B g.B-ZeroBytes.model g.B-ZeroBytes.zero,
+  field g.C g.C-ZeroBytes.model g.C-ZeroBytes.zero,
+  field g.D g.D-ZeroBytes.model g.D-ZeroBytes.zero,
+  field g.E g.E-ZeroBytes.model g.E-ZeroBytes.zero,
+  field g.F g.F-ZeroBytes.model g.F-ZeroBytes.zero,
+  field g.G g.G-ZeroBytes.model g.G-ZeroBytes.zero,
+  field g.H g.H-ZeroBytes.model g.H-ZeroBytes.zero
+]
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid :
+    (g : _) → zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-given g
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid _ = record {
+  zeros_are_valid*-ensures = λ _. ⊤;
+  zeros_are_valid-2*-ensures = λ _. ⊤;
+  zeros_are_valid-3*-ensures = λ _. ⊤;
+  zeros_are_valid-4*-ensures = λ _. ⊤;
+  zeros_are_valid-5*-ensures = λ _. ⊤;
+  zeros_are_valid-6*-ensures = λ _. ⊤;
+  zeros_are_valid-7*-ensures = λ _. ⊤;
+  zeros_are_valid-8*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid*-rest g _ _ =
+    first_promises 1 (fields_8 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-2*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-2*-rest g _ _ =
+    first_promises 2 (fields_8 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-3*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-3*-rest g _ _ =
+    first_promises 3 (fields_8 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-4*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-4*-rest g _ _ =
+    first_promises 4 (fields_8 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-5*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-5*-rest g _ _ =
+    first_promises 5 (fields_8 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-6*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-6*-rest g _ _ =
+    first_promises 6 (fields_8 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-7*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-7*-rest g _ _ =
+    first_promises 7 (fields_8 g)
+
+abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-8*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-contract
+zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-8*-rest g _ _ =
+    first_promises 8 (fields_8 g)

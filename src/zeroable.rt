@@ -1,4 +1,8 @@
 use super::*;
+use core::cell::{Cell, UnsafeCell};
+use core::cmp::Reverse;
+use core::mem::{ManuallyDrop, MaybeUninit};
+use core::sync::atomic::AtomicU64;
 
 /// The proof that bytes that are all 0 are a valid value of this type.
 ///
@@ -27,7 +31,10 @@ pub trait ZeroBytes {
 ///
 /// To implement this, prove [`ZeroBytes`] for the type, and give
 /// `always_returns` as `specs.always`. For a generic type with the one bound
-/// `T: Zeroable`, give `specs.always_if T-Zeroable.always_returns`.
+/// `T: Zeroable`, give `specs.always_if T-Zeroable.always_returns`, and for more
+/// bounds chain them with `specs.always_and`.
+///
+/// Your own structs can have it too: `zeroable.md` has the steps.
 pub trait Zeroable: ZeroBytes {
   /// `zeros_are_valid` has to return, and can't panic. Otherwise a body such as
   /// `loop {}` would avoid the proof, since it never has to keep its promise.
@@ -48,7 +55,7 @@ pub trait Zeroable: ZeroBytes {
   }
 }
 
-// Only `u64` and arrays for now.
+// Only `u64`, arrays, tuples, and structs with one field for now.
 impl Zeroable for u64 { ghost always_returns = { specs.always }; }
 impl ZeroBytes for u64 {
   ghost zero = { 0 };
@@ -68,6 +75,337 @@ impl<T: Zeroable, const N: usize> ZeroBytes for [T; N] {
   }
 }
 
+// Structs whose one field is a `T`. `size_of::<Self>()` does nothing when it
+// runs. It is there because a proof only knows the types its function mentions.
+impl<T: Zeroable> Zeroable for Wrapping<T> {
+  ghost always_returns = { specs.always_if T-Zeroable.always_returns };
+}
+impl<T: Zeroable> ZeroBytes for Wrapping<T> {
+  ghost zero = { record { field-0 = T-ZeroBytes.zero } };
+  ghost model = { specs.variant 0 [ T-ZeroBytes.model ] };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    T::zeros_are_valid()
+  }
+}
+
+impl<T: Zeroable> Zeroable for Saturating<T> {
+  ghost always_returns = { specs.always_if T-Zeroable.always_returns };
+}
+impl<T: Zeroable> ZeroBytes for Saturating<T> {
+  ghost zero = { record { field-0 = T-ZeroBytes.zero } };
+  ghost model = { specs.variant 0 [ T-ZeroBytes.model ] };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    T::zeros_are_valid()
+  }
+}
+
+impl<T: Zeroable> Zeroable for Reverse<T> {
+  ghost always_returns = { specs.always_if T-Zeroable.always_returns };
+}
+impl<T: Zeroable> ZeroBytes for Reverse<T> {
+  ghost zero = { record { field-0 = T-ZeroBytes.zero } };
+  ghost model = { specs.variant 0 [ T-ZeroBytes.model ] };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    T::zeros_are_valid()
+  }
+}
+
+impl<T: Zeroable> Zeroable for ManuallyDrop<T> {
+  ghost always_returns = { specs.always_if T-Zeroable.always_returns };
+}
+impl<T: Zeroable> ZeroBytes for ManuallyDrop<T> {
+  ghost zero = { record { value = T-ZeroBytes.zero } };
+  ghost model = { specs.variant 0 [ T-ZeroBytes.model ] };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    T::zeros_are_valid()
+  }
+}
+
+impl<T: Zeroable> Zeroable for UnsafeCell<T> {
+  ghost always_returns = { specs.always_if T-Zeroable.always_returns };
+}
+impl<T: Zeroable> ZeroBytes for UnsafeCell<T> {
+  ghost zero = { T-ZeroBytes.zero };
+  ghost model = { T-ZeroBytes.model };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    T::zeros_are_valid()
+  }
+}
+
+// A contract sees nothing of what a `Cell` or an atomic holds, so `zero` is `tt`,
+// which is how a contract writes `()`. Each holds an `UnsafeCell`, so its
+// function has to mention that as well.
+impl<T: Zeroable> Zeroable for Cell<T> {
+  ghost always_returns = { specs.always_if T-Zeroable.always_returns };
+}
+impl<T: Zeroable> ZeroBytes for Cell<T> {
+  ghost zero = { tt };
+  ghost model = { specs.number 0 };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    core::mem::size_of::<UnsafeCell<T>>();
+    T::zeros_are_valid()
+  }
+}
+
+impl<A: Zeroable> Zeroable for (A,) {
+  ghost always_returns = { specs.always_if A-Zeroable.always_returns };
+}
+impl<A: Zeroable> ZeroBytes for (A,) {
+  ghost zero = { A-ZeroBytes.zero };
+  ghost model = { specs.variant 0 [ A-ZeroBytes.model ] };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    A::zeros_are_valid()
+  }
+}
+
+// Tuples of up to 8, as upstream has.
+impl<A: Zeroable, B: Zeroable> Zeroable for (A, B) {
+  ghost always_returns = {
+    specs.always_and A-Zeroable.always_returns (
+    specs.always_if B-Zeroable.always_returns)
+  };
+}
+impl<A: Zeroable, B: Zeroable> ZeroBytes for (A, B) {
+  ghost zero = { (A-ZeroBytes.zero, B-ZeroBytes.zero) };
+  ghost model = { specs.variant 0 [ A-ZeroBytes.model, B-ZeroBytes.model ] };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    A::zeros_are_valid();
+    B::zeros_are_valid();
+  }
+}
+
+impl<A: Zeroable, B: Zeroable, C: Zeroable> Zeroable for (A, B, C) {
+  ghost always_returns = {
+    specs.always_and A-Zeroable.always_returns (
+    specs.always_and B-Zeroable.always_returns (
+    specs.always_if C-Zeroable.always_returns))
+  };
+}
+impl<A: Zeroable, B: Zeroable, C: Zeroable> ZeroBytes for (A, B, C) {
+  ghost zero = { (A-ZeroBytes.zero, B-ZeroBytes.zero, C-ZeroBytes.zero) };
+  ghost model = {
+    specs.variant 0 [ A-ZeroBytes.model, B-ZeroBytes.model,
+      C-ZeroBytes.model ]
+  };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    A::zeros_are_valid();
+    B::zeros_are_valid();
+    C::zeros_are_valid();
+  }
+}
+
+impl<A: Zeroable, B: Zeroable, C: Zeroable, D: Zeroable>
+  Zeroable for (A, B, C, D)
+{
+  ghost always_returns = {
+    specs.always_and A-Zeroable.always_returns (
+    specs.always_and B-Zeroable.always_returns (
+    specs.always_and C-Zeroable.always_returns (
+    specs.always_if D-Zeroable.always_returns)))
+  };
+}
+impl<A: Zeroable, B: Zeroable, C: Zeroable, D: Zeroable>
+  ZeroBytes for (A, B, C, D)
+{
+  ghost zero = {
+    (A-ZeroBytes.zero, B-ZeroBytes.zero, C-ZeroBytes.zero, D-ZeroBytes.zero)
+  };
+  ghost model = {
+    specs.variant 0 [ A-ZeroBytes.model, B-ZeroBytes.model, C-ZeroBytes.model,
+      D-ZeroBytes.model ]
+  };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    A::zeros_are_valid();
+    B::zeros_are_valid();
+    C::zeros_are_valid();
+    D::zeros_are_valid();
+  }
+}
+
+impl<A: Zeroable, B: Zeroable, C: Zeroable, D: Zeroable, E: Zeroable>
+  Zeroable for (A, B, C, D, E)
+{
+  ghost always_returns = {
+    specs.always_and A-Zeroable.always_returns (
+    specs.always_and B-Zeroable.always_returns (
+    specs.always_and C-Zeroable.always_returns (
+    specs.always_and D-Zeroable.always_returns (
+    specs.always_if E-Zeroable.always_returns))))
+  };
+}
+impl<A: Zeroable, B: Zeroable, C: Zeroable, D: Zeroable, E: Zeroable>
+  ZeroBytes for (A, B, C, D, E)
+{
+  ghost zero = {
+    (A-ZeroBytes.zero, B-ZeroBytes.zero, C-ZeroBytes.zero, D-ZeroBytes.zero,
+      E-ZeroBytes.zero)
+  };
+  ghost model = {
+    specs.variant 0 [ A-ZeroBytes.model, B-ZeroBytes.model, C-ZeroBytes.model,
+      D-ZeroBytes.model, E-ZeroBytes.model ]
+  };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    A::zeros_are_valid();
+    B::zeros_are_valid();
+    C::zeros_are_valid();
+    D::zeros_are_valid();
+    E::zeros_are_valid();
+  }
+}
+
+impl<
+    A: Zeroable, B: Zeroable, C: Zeroable,
+    D: Zeroable, E: Zeroable, F: Zeroable,
+  > Zeroable for (A, B, C, D, E, F)
+{
+  ghost always_returns = {
+    specs.always_and A-Zeroable.always_returns (
+    specs.always_and B-Zeroable.always_returns (
+    specs.always_and C-Zeroable.always_returns (
+    specs.always_and D-Zeroable.always_returns (
+    specs.always_and E-Zeroable.always_returns (
+    specs.always_if F-Zeroable.always_returns)))))
+  };
+}
+impl<
+    A: Zeroable, B: Zeroable, C: Zeroable,
+    D: Zeroable, E: Zeroable, F: Zeroable,
+  > ZeroBytes for (A, B, C, D, E, F)
+{
+  ghost zero = {
+    (A-ZeroBytes.zero, B-ZeroBytes.zero, C-ZeroBytes.zero, D-ZeroBytes.zero,
+      E-ZeroBytes.zero, F-ZeroBytes.zero)
+  };
+  ghost model = {
+    specs.variant 0 [ A-ZeroBytes.model, B-ZeroBytes.model, C-ZeroBytes.model,
+      D-ZeroBytes.model, E-ZeroBytes.model, F-ZeroBytes.model ]
+  };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    A::zeros_are_valid();
+    B::zeros_are_valid();
+    C::zeros_are_valid();
+    D::zeros_are_valid();
+    E::zeros_are_valid();
+    F::zeros_are_valid();
+  }
+}
+
+impl<
+    A: Zeroable, B: Zeroable, C: Zeroable, D: Zeroable,
+    E: Zeroable, F: Zeroable, G: Zeroable,
+  > Zeroable for (A, B, C, D, E, F, G)
+{
+  ghost always_returns = {
+    specs.always_and A-Zeroable.always_returns (
+    specs.always_and B-Zeroable.always_returns (
+    specs.always_and C-Zeroable.always_returns (
+    specs.always_and D-Zeroable.always_returns (
+    specs.always_and E-Zeroable.always_returns (
+    specs.always_and F-Zeroable.always_returns (
+    specs.always_if G-Zeroable.always_returns))))))
+  };
+}
+impl<
+    A: Zeroable, B: Zeroable, C: Zeroable, D: Zeroable,
+    E: Zeroable, F: Zeroable, G: Zeroable,
+  > ZeroBytes for (A, B, C, D, E, F, G)
+{
+  ghost zero = {
+    (A-ZeroBytes.zero, B-ZeroBytes.zero, C-ZeroBytes.zero, D-ZeroBytes.zero,
+      E-ZeroBytes.zero, F-ZeroBytes.zero, G-ZeroBytes.zero)
+  };
+  ghost model = {
+    specs.variant 0 [ A-ZeroBytes.model, B-ZeroBytes.model, C-ZeroBytes.model,
+      D-ZeroBytes.model, E-ZeroBytes.model, F-ZeroBytes.model,
+      G-ZeroBytes.model ]
+  };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    A::zeros_are_valid();
+    B::zeros_are_valid();
+    C::zeros_are_valid();
+    D::zeros_are_valid();
+    E::zeros_are_valid();
+    F::zeros_are_valid();
+    G::zeros_are_valid();
+  }
+}
+
+impl<
+    A: Zeroable, B: Zeroable, C: Zeroable, D: Zeroable,
+    E: Zeroable, F: Zeroable, G: Zeroable, H: Zeroable,
+  > Zeroable for (A, B, C, D, E, F, G, H)
+{
+  ghost always_returns = {
+    specs.always_and A-Zeroable.always_returns (
+    specs.always_and B-Zeroable.always_returns (
+    specs.always_and C-Zeroable.always_returns (
+    specs.always_and D-Zeroable.always_returns (
+    specs.always_and E-Zeroable.always_returns (
+    specs.always_and F-Zeroable.always_returns (
+    specs.always_and G-Zeroable.always_returns (
+    specs.always_if H-Zeroable.always_returns)))))))
+  };
+}
+impl<
+    A: Zeroable, B: Zeroable, C: Zeroable, D: Zeroable,
+    E: Zeroable, F: Zeroable, G: Zeroable, H: Zeroable,
+  > ZeroBytes for (A, B, C, D, E, F, G, H)
+{
+  ghost zero = {
+    (A-ZeroBytes.zero, B-ZeroBytes.zero, C-ZeroBytes.zero, D-ZeroBytes.zero,
+      E-ZeroBytes.zero, F-ZeroBytes.zero, G-ZeroBytes.zero, H-ZeroBytes.zero)
+  };
+  ghost model = {
+    specs.variant 0 [ A-ZeroBytes.model, B-ZeroBytes.model, C-ZeroBytes.model,
+      D-ZeroBytes.model, E-ZeroBytes.model, F-ZeroBytes.model,
+      G-ZeroBytes.model, H-ZeroBytes.model ]
+  };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    A::zeros_are_valid();
+    B::zeros_are_valid();
+    C::zeros_are_valid();
+    D::zeros_are_valid();
+    E::zeros_are_valid();
+    F::zeros_are_valid();
+    G::zeros_are_valid();
+    H::zeros_are_valid();
+  }
+}
+
+impl Zeroable for AtomicU64 { ghost always_returns = { specs.always }; }
+impl ZeroBytes for AtomicU64 {
+  ghost zero = { tt };
+  ghost model = { specs.number 0 };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    core::mem::size_of::<UnsafeCell<u64>>();
+  }
+}
+
+// Room for a `T`, which may hold any bytes. So `T` needs no bound.
+impl<T> Zeroable for MaybeUninit<T> { ghost always_returns = { specs.always }; }
+impl<T> ZeroBytes for MaybeUninit<T> {
+  ghost zero = { None };
+  ghost model = { specs.number 0 };
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+  }
+}
+
  /* 
  impl Zeroable for () {}
  impl Zeroable for bool {}
@@ -78,26 +416,19 @@ impl<T: Zeroable, const N: usize> ZeroBytes for [T; N] {
  impl Zeroable for i16 {}
  impl Zeroable for u32 {}
  impl Zeroable for i32 {}
- impl Zeroable for u64 {}
  impl Zeroable for i64 {}
  impl Zeroable for usize {}
  impl Zeroable for isize {}
  impl Zeroable for u128 {}
  impl Zeroable for i128 {}
  impl Zeroable for f32 {}
-
- impl<T: Zeroable> Zeroable for Wrapping<T> {}
- impl<T: Zeroable> Zeroable for core::cmp::Reverse<T> {}
- impl<T: Zeroable> Zeroable for core::num::Saturating<T> {}
+ impl Zeroable for f64 {}
 
  impl<T> Zeroable for *mut T {}
  impl<T> Zeroable for *const T {}
 
  impl<T> Zeroable for PhantomData<T> {}
  impl Zeroable for PhantomPinned {}
- impl<T: Zeroable> Zeroable for core::mem::ManuallyDrop<T> {}
- impl<T: Zeroable> Zeroable for core::cell::Cell<T> {}
- impl<T: Zeroable> Zeroable for core::cell::Cell<T> {}
 
 mod atomic_impls {
   use super::Zeroable;
@@ -112,7 +443,6 @@ mod atomic_impls {
    impl Zeroable for core::sync::atomic::AtomicU32 {}
    impl Zeroable for core::sync::atomic::AtomicI32 {}
 
-   impl Zeroable for core::sync::atomic::AtomicU64 {}
    impl Zeroable for core::sync::atomic::AtomicI64 {}
 
    impl Zeroable for core::sync::atomic::AtomicUsize {}
@@ -120,55 +450,6 @@ mod atomic_impls {
 
    impl<T> Zeroable for core::sync::atomic::AtomicPtr<T> {}
 }
-
- impl<T> Zeroable for core::mem::MaybeUninit<T> {}
-
- impl<A: Zeroable> Zeroable for (A,) {}
-impl<A: Zeroable, B: Zeroable> Zeroable for (A, B) {}
-impl<A: Zeroable, B: Zeroable, C: Zeroable> Zeroable for (A, B, C) {}
-impl<A: Zeroable, B: Zeroable, C: Zeroable, D: Zeroable> Zeroable
-  for (A, B, C, D)
-{
-}
-impl<A: Zeroable, B: Zeroable, C: Zeroable, D: Zeroable, E: Zeroable>
-  Zeroable for (A, B, C, D, E)
-{
-}
-impl<
-    A: Zeroable,
-    B: Zeroable,
-    C: Zeroable,
-    D: Zeroable,
-    E: Zeroable,
-    F: Zeroable,
-  > Zeroable for (A, B, C, D, E, F)
-{
-}
-impl<
-    A: Zeroable,
-    B: Zeroable,
-    C: Zeroable,
-    D: Zeroable,
-    E: Zeroable,
-    F: Zeroable,
-    G: Zeroable,
-  > Zeroable for (A, B, C, D, E, F, G)
-{
-}
-impl<
-    A: Zeroable,
-    B: Zeroable,
-    C: Zeroable,
-    D: Zeroable,
-    E: Zeroable,
-    F: Zeroable,
-    G: Zeroable,
-    H: Zeroable,
-  > Zeroable for (A, B, C, D, E, F, G, H)
-{
-}
-
-impl<T, const N: usize> Zeroable for [T; N] where T: Zeroable {}
 
 impl<T, const N: usize> Zeroable for core::simd::Simd<T, N>
 where

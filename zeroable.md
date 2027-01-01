@@ -1,0 +1,209 @@
+# Making your own struct `Zeroable`
+
+This works for a struct if every field's type is in the [field table](#field-table). Enums, unions, `repr(packed)` and
+`repr(align(N))` aren't supported.
+
+The example is a struct `Player<T>` in a crate called `game`. Lines marked `EDIT` are the ones that depend on your
+struct.
+
+## 1. `maraca.toml`
+
+```toml
+[dependencies]
+bytemuck = { path = "../bytemuck" }
+
+[policy]
+allow_foreign = ["bytemuck"]
+```
+
+## 2. `src/lib.rt`
+
+```rust
+use bytemuck::{ZeroBytes, Zeroable};
+ghost { use Rattle.bytemuck.specs as bytemuck };
+
+#[derive(Drop)]
+#[repr(C)]
+pub struct Player<T> {
+  pub id: u64,
+  pub score: T,
+}
+
+impl<T: Zeroable> Zeroable for Player<T> {
+  ghost always_returns = { bytemuck.always_if T-Zeroable.always_returns }; // EDIT: see "Type parameters"
+}
+impl<T: Zeroable> ZeroBytes for Player<T> {
+  ghost zero = { record { id = 0; score = T-ZeroBytes.zero } }; // EDIT: `name = zero` for each field
+  ghost model = { bytemuck.variant 0 [ bytemuck.number 0, T-ZeroBytes.model ] }; // EDIT: a model for each field
+  #[total]
+  fn zeros_are_valid() {
+    core::mem::size_of::<Self>();
+    u64::zeros_are_valid(); // EDIT: a call for each field, in order, even if two have the same type
+    T::zeros_are_valid();
+  }
+}
+```
+
+Keep `#[repr(C)]`. Without it the compiler may reorder the fields, and then the proof fails.
+
+Look up each field's zero, model and call in the [field table](#field-table). In a tuple struct, the fields are named
+`field-0`, `field-1` and so on.
+
+**Type parameters**
+
+| Your impl | `always_returns` |
+|---|---|
+| `impl Zeroable for S` | `bytemuck.always` |
+| `impl<T: Zeroable> Zeroable for S<T>` | `bytemuck.always_if T-Zeroable.always_returns` |
+| `impl<A: Zeroable, B: Zeroable> Zeroable for S<A, B>` | `bytemuck.always_and A-Zeroable.always_returns (bytemuck.always_if B-Zeroable.always_returns)` |
+
+For three, it's `always_and A… (bytemuck.always_and B… (bytemuck.always_if C…))`, and so on. Skip any `const N: usize`, and
+any parameter without the `Zeroable` bound.
+
+## 3. Get your names
+
+Run `maraca build`. It fails, and the error starts with the name you need:
+
+```text
+error: `impl-ZeroBytes-for-Player-T-zeros_are_valid` has goals that proofs/ doesn't answer
+```
+
+Paste the two files below, then find and replace these three words in both:
+
+| Replace | With | Here |
+|---|---|---|
+| `MY_GOAL` | The name from the error | `impl-ZeroBytes-for-Player-T-zeros_are_valid` |
+| `MY_STRUCT` | Your struct. If it's in a module, put that in front: `shapes-Player` | `Player` |
+| `MY_CRATE` | Your crate's name | `game` |
+
+Then go through the `EDIT` lines.
+
+## 4. `proofs/Invariants.antt`
+
+```text
+from RattleGenerated.Prelude use ThisTarget, ⊤
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Rattle.bytemuck.specs.Lemmas {𝓁} use
+    ZeroField, a_cell, a_manually_drop, a_maybe_uninit, a_reverse, a_saturating, a_struct, a_tuple, a_u64,
+    a_wrapping, an_array, an_atomic_u64, an_unsafe_cell, field, first_promises
+use Rattle.MY_CRATE.contracts {𝓁} as MY_CRATE
+use Rattle.MY_CRATE.crate.given {𝓁} as given
+from RattleChecker.Starred {𝓁} use RestAfterCall
+from RattleLanguage.Types use Declarations
+from std.List use List, [], ◌∷◌
+
+-- ======== MY_STRUCT ========
+
+abbrev pub MY_STRUCT-fields : ⦃D : Declarations⦄ → MY_CRATE.MY_GOAL-contract.Generics → List ZeroField
+MY_STRUCT-fields ⦃D = D⦄ g = [
+  a_u64,                                           -- EDIT: a list entry for each field, in order
+  field g.T g.T-ZeroBytes.model g.T-ZeroBytes.zero
+]
+
+abbrev pub MY_GOAL : (g : _) → given.MY_GOAL-given g   -- EDIT if no type parameters: given.MY_GOAL-given
+MY_GOAL _ = record {                                   -- EDIT if no type parameters: MY_GOAL = record {
+  zeros_are_valid*-ensures = λ _. ⊤;                   -- EDIT: a line for each field
+  zeros_are_valid-2*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+-- Field 1
+abbrev pub MY_GOAL-zeros_are_valid*-rest : ⦃D : Declarations⦄ → RestAfterCall MY_CRATE.MY_GOAL-contract
+MY_GOAL-zeros_are_valid*-rest g _ _ = first_promises 1 (MY_STRUCT-fields g)
+
+-- Field 2. EDIT: a copy of this for each field after the first
+abbrev pub MY_GOAL-zeros_are_valid-2*-rest : ⦃D : Declarations⦄ → RestAfterCall MY_CRATE.MY_GOAL-contract
+MY_GOAL-zeros_are_valid-2*-rest g _ _ = first_promises 2 (MY_STRUCT-fields g)
+```
+
+## 5. `proofs/Lib.antt`
+
+```text
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.MY_CRATE.contracts {𝓁} as MY_CRATE
+use Rattle.MY_CRATE.crate.invariants {𝓁} as invariants
+use Rattle.MY_CRATE.crate.needs {𝓁} as needs
+from Rattle.bytemuck.specs.Lemmas {𝓁} use making_promise, next_promise, struct_returns
+from RattleAssertions.Assertion {𝓁} use Resources
+from RattleGenerated.Logic.Types.Forms {𝓁} use no_layout
+from RattleOwnership.Builtin {𝓁} use HasBuiltins
+from RattleOwnership.Setting {𝓁} use Setting, the_declarations
+from RattleSpecs.Proofs.SepScript {𝓁} use entailed
+from RattleTyping.Entry {𝓁} use Entry
+from std.Path use refl
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
+  -- ======== MY_STRUCT ========
+
+  -- Field 1
+  pub MY_GOAL-zeros_are_valid* : (e : Entry needs.MY_GOAL-subject) → needs.MY_GOAL-zeros_are_valid*-goal e
+  MY_GOAL-zeros_are_valid* e _ _ _ _ _ _ =
+      next_promise (invariants.MY_STRUCT-fields e.generics) 0 refl λ _ _ _. (tt, tt)
+
+  -- Field 2. EDIT: a copy of this for each field after the first
+  pub MY_GOAL-zeros_are_valid-2* : (e : Entry needs.MY_GOAL-subject) → needs.MY_GOAL-zeros_are_valid-2*-goal e
+  MY_GOAL-zeros_are_valid-2* e _ _ _ _ _ _ =
+      next_promise (invariants.MY_STRUCT-fields e.generics) 1 refl λ _ _ _. (tt, tt)
+
+  pub MY_GOAL-returns* : (e : Entry needs.MY_GOAL-subject) → needs.MY_GOAL-returns*-goal e
+  MY_GOAL-returns* e _ _ =
+      let g = e.generics in
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (struct_returns e
+          (MY_CRATE.MY_STRUCT-source S.declarations g.T)  -- EDIT: `g.` and its name for each type parameter
+          (MY_CRATE.MY_STRUCT-type no_layout) (invariants.MY_STRUCT-fields g)
+          refl refl refl refl (λ _ _. tt) λ _ same i.
+          record { id = same.0 i; score = same.1.0 i }    -- EDIT: your field names
+        ));
+      }
+```
+
+**Numbers for each field**
+
+| Field | Name | In `Invariants.antt` | In `Lib.antt` | In the last `record` |
+|---|---|---|---|---|
+| 1st | `zeros_are_valid*` | `first_promises 1` | `next_promise (…) 0` | `same.0 i` |
+| 2nd | `zeros_are_valid-2*` | `first_promises 2` | `next_promise (…) 1` | `same.1.0 i` |
+| 3rd | `zeros_are_valid-3*` | `first_promises 3` | `next_promise (…) 2` | `same.1.1.0 i` |
+
+With only one field, delete the `Field 2` parts and the `zeros_are_valid-2*-ensures` line. With none, delete the `Field 1`
+parts and the `zeros_are_valid*-ensures` line too, use `[]` for the list (and in `model`), and `record {}` for the zero and
+the last `record`.
+
+Run `maraca build` again. When it passes, you're done: `Player::<u64>::zeroed()` works.
+
+**More structs in the same crate:** keep one copy of the lines above `======== MY_STRUCT ========` in each file, and paste
+the part from there on once for each struct.
+
+## Field table
+
+`F` is the type inside. Where you see `F-zero`, `F-model` or `F-entry`, put what this table gives for `F`, in parentheses if
+it has spaces.
+
+| Field type | Call | Zero | Model | List entry |
+|---|---|---|---|---|
+| `u64` | `u64::zeros_are_valid()` | `0` | `bytemuck.number 0` | `a_u64` |
+| `T` (your type parameter) | `T::zeros_are_valid()` | `T-ZeroBytes.zero` | `T-ZeroBytes.model` | `field g.T g.T-ZeroBytes.model g.T-ZeroBytes.zero` |
+| `[F; 4]` | `<[F; 4]>::zeros_are_valid()` | `bytemuck.replicate 4 F-zero` | `bytemuck.listed (bytemuck.replicate 4 F-model)` | `an_array F-entry 4` |
+| `[F; N]` (your `const N`) | `<[F; N]>::zeros_are_valid()` | `bytemuck.replicate N F-zero` | `bytemuck.listed (bytemuck.replicate N F-model)` | `an_array F-entry g.N` |
+| `(F,)` | `<(F,)>::zeros_are_valid()` | `F-zero` | `bytemuck.variant 0 [ F-model ]` | `a_tuple [ F-entry ]` |
+| `(F, G)`, and so on up to 8 | `<(F, G)>::zeros_are_valid()` | `(F-zero, G-zero)` | `bytemuck.variant 0 [ F-model, G-model ]` | `a_tuple [ F-entry, G-entry ]` |
+| `Wrapping<F>` | `Wrapping::<F>::zeros_are_valid()` | `record { field-0 = F-zero }` | `bytemuck.variant 0 [ F-model ]` | `a_wrapping F-entry` |
+| `Saturating<F>` | `Saturating::<F>::zeros_are_valid()` | `record { field-0 = F-zero }` | `bytemuck.variant 0 [ F-model ]` | `a_saturating F-entry` |
+| `Reverse<F>` | `Reverse::<F>::zeros_are_valid()` | `record { field-0 = F-zero }` | `bytemuck.variant 0 [ F-model ]` | `a_reverse F-entry` |
+| `ManuallyDrop<F>` | `ManuallyDrop::<F>::zeros_are_valid()` | `record { value = F-zero }` | `bytemuck.variant 0 [ F-model ]` | `a_manually_drop F-entry` |
+| `UnsafeCell<F>` | `UnsafeCell::<F>::zeros_are_valid()` | `F-zero` | `F-model` | `an_unsafe_cell F-entry` |
+| `Cell<F>` | `Cell::<F>::zeros_are_valid()` | `tt` | `bytemuck.number 0` | `a_cell F-entry` |
+| `AtomicU64` | `AtomicU64::zeros_are_valid()` | `tt` | `bytemuck.number 0` | `an_atomic_u64` |
+| `MaybeUninit<T>` | `MaybeUninit::<T>::zeros_are_valid()` | `None` | `bytemuck.number 0` | `a_maybe_uninit g.T` |
+| `MaybeUninit<F>` | `MaybeUninit::<F>::zeros_are_valid()` | `None` | `bytemuck.number 0` | `a_maybe_uninit F-entry.type` |
+| `Player<F>` (your own) | `Player::<F>::zeros_are_valid()` | `record { id = 0; score = F-zero }` | `bytemuck.variant 0 [ bytemuck.number 0, F-model ]` | `a_struct (MY_CRATE.Player-source D F-entry.type) [ a_u64, F-entry ] (record { id = 0; score = F-zero })` |
+| `Pos` (your own, no parameters) | `Pos::zeros_are_valid()` | `record { x = 0; y = 0 }` | `bytemuck.variant 0 [ bytemuck.number 0, bytemuck.number 0 ]` | `a_struct (MY_CRATE.Pos-source D) [ a_u64, a_u64 ] (record { x = 0; y = 0 })` |
+
+- In a list entry, write `g.T-ZeroBytes.zero` where the Rust file says `T-ZeroBytes.zero`.
+- Your own struct has to be `Zeroable` itself first. Its zero and model are the ones you gave it, and `a_struct` takes its
+  `-source`, its list, and its zero. If it's in a module, write `MY_CRATE.shapes-Player-source`.

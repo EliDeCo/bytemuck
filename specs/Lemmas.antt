@@ -1,0 +1,469 @@
+-- Copyright 2026 maraca contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Lemmas that other crates' proofs use, to show that zero bytes are a valid value of their own structs.
+from RattleGenerated.Prelude use ThisTarget, ⊤
+mod Lemmas {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
+use Rattle.core.contracts {𝓁} as core
+from Rattle.bytemuck.specs use copies, zeros_mean
+from Rattle.core.specs.Lemmas.Objects.Tails.Structs use IsStruct, is_struct
+from Rattle.core.specs.Lemmas.Unsafe.Slices {𝓁} use from_fields
+from Rattle.core.specs.Unsafe.Zeroed {𝓁} use zeros, zeros_as
+from RattleAssertions.Assertion {𝓁} use Assertion, Resources, emp, ◌∗◌, ◌⊢◌
+from RattleAssertions.Quantifiers use exists, truth
+from RattleChecker.Starred {𝓁} use CallExchange
+from RattleDescriptions.DataType {𝓁} use
+    DataType, fields_in, fields_use, fixed_in, headed, invariant_in
+from RattleDescriptions.Derived {𝓁} use arguments_of
+from RattleGenerated.Logic.Types.Forms {𝓁} use flatten, tuple_source, value_types
+from RattleGenerated.Logic.Types.Values use NestedPairs
+from RattleLanguage.Bytes use read_number
+from RattleLanguage.Layout use Layout, extent_of
+from RattleLanguage.Layout.Rules use
+    Case, Extent, Plan, best_plan, case_of, takes_no_room, with_no_tag
+from RattleLanguage.Layout.Shapes use
+    Field, decode_aggregate, decode_fields, index_of_tag, read_variant
+from RattleLanguage.Options use all, any, bind
+from RattleLanguage.Proofs.Copying use copies_lose
+from RattleLanguage.Syntax use IntTy, Repr, TypeDefinition, default_repr
+from RattleLanguage.Target use Endianness, big_endian, little_endian
+from RattleLanguage.Types use Concrete, Declarations, GenericArgs, instance_of
+from RattleLanguage.Value use Value, Values, aggregate, next_value, no_values, to_values
+from RattleOwnership.Builtin {𝓁} use
+    HasBuiltins, ffields, field_names, name_at, name_count, spread, trimmed, variant_names
+from RattleOwnership.Ends use Ends
+from RattleOwnership.Formula {𝓁} use Formula, ftrue, ◌⋆◌
+from RattleOwnership.Formula.Binders use fall
+from RattleOwnership.Lifetime use Lifetime
+from RattleOwnership.Meaning {𝓁} use mean, own
+from RattleOwnership.Model use Model, listed, nil, number, pair, right_of
+from RattleOwnership.Name {𝓁} use Name, concrete_of
+from RattleOwnership.References use decode_list, variant
+from RattleOwnership.Observations.Observing use observed
+from RattleOwnership.Setting {𝓁} use
+    Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
+from RattleOwnership.Slice {𝓁} use Array
+from RattleOwnership.Source {𝓁} use SourceType, unsigned_source
+from RattleOwnership.Values use HasLayout, layout_for, or_else
+from RattleSep.Places.Aggregates use arranged
+from RattleSep.Places.Typing use
+    defined_variants, field_has_layout, if_unrestricted, is_layout_for, layout_found, structure_of,
+    the_variant
+from RattleSep.Places.Plans use one_case
+from RattleSep.Places.Variants use all_kept, layouts_in
+from RattleSpecs.Contract {𝓁} use the_logic
+from RattleSpecs.Proofs.SepAssertion {𝓁} use
+    add_emp, along, assoc', assoc, comm, first, forget, itself, mono, rotate, second, ◌⨾◌
+from RattleSpecs.Proofs.SepQuantifiers use
+    choosing, for_all, for_each, for_each_beside, give, picking
+from RattleSpecs.Proofs.SepScript {𝓁} use entailed
+from RattleStatements.Proofs.Calls {𝓁} use known_by
+from RattleTypes.Observing use observed_mono
+from RattleTyping.Entry {𝓁} use Entry, Subject
+from RattleTyping.Givens {𝓁} use use_among
+from RattleTyping.Givens use find_use, key_of_use
+from native.Bool use ltb
+from native.List use get_elem?, get_or, length, replicate
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], map, ◌∷◌
+from std.Option use Option, none, some, some-injective
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- What an outside crate says about a struct
+
+-- A field of a struct: its type, and its zero as the memory logic and as contracts see it.
+pub record ZeroField : Type (𝓁 + 1) where
+  pub type : SourceType
+  pub model : Model
+  pub zero : type.Value
+
+abbrev pub field : (T : SourceType) → Model → T.Value → ZeroField
+field T m value = record { type = T; model = m; zero = value }
+
+-- Fields of each type that is `Zeroable` so far. F is the field inside.
+abbrev pub a_u64 : ZeroField
+a_u64 = field (unsigned_source IntTy.u64) (number 0) 0
+
+abbrev pub an_array : (F : ZeroField) (count : ℕ) → ZeroField
+an_array F count = record {
+  type = record {
+    name = Array F.type.name count;
+    Value = List F.type.Value;
+    decode = decode_list F.type.decode;
+  };
+  model = listed (replicate count F.model);
+  zero = replicate count F.zero;
+}
+
+mod _ ⦃D : Declarations⦄ where
+  abbrev pub a_wrapping : ZeroField → ZeroField
+  a_wrapping F =
+      field (core.num-wrappers-Wrapping-source D F.type) (variant 0 [ F.model ]) (record { field-0 = F.zero })
+
+  abbrev pub a_saturating : ZeroField → ZeroField
+  a_saturating F =
+      field (core.num-wrappers-Saturating-source D F.type) (variant 0 [ F.model ]) (record { field-0 = F.zero })
+
+  abbrev pub a_reverse : ZeroField → ZeroField
+  a_reverse F = field (core.cmp-Reverse-source D F.type) (variant 0 [ F.model ]) (record { field-0 = F.zero })
+
+  abbrev pub a_manually_drop : ZeroField → ZeroField
+  a_manually_drop F =
+      field (core.mem-manually_drop-ManuallyDrop-source D F.type) (variant 0 [ F.model ])
+        (record { value = F.zero })
+
+  abbrev pub an_unsafe_cell : ZeroField → ZeroField
+  an_unsafe_cell F = field (core.cell-UnsafeCell-source D F.type) F.model F.zero
+
+  abbrev pub a_cell : ZeroField → ZeroField
+  a_cell F = field (core.cell-plain_cell-Cell-source D F.type) (number 0) tt
+
+  abbrev pub an_atomic_u64 : ZeroField
+  an_atomic_u64 = field (core.sync-atomic-plain-Atomic-source D a_u64.type) (number 0) tt
+
+  abbrev pub a_maybe_uninit : SourceType → ZeroField
+  a_maybe_uninit T = field (core.mem-maybe_uninit-MaybeUninit-source D T) (number 0) none
+
+abbrev pub types_of : List ZeroField → List Concrete
+types_of [] = []
+types_of (f ∷ fs) = concrete_of f.type.name ∷ types_of fs
+
+abbrev pub models_of : List ZeroField → List Model
+models_of [] = []
+models_of (f ∷ fs) = f.model ∷ models_of fs
+
+-- A tuple of 1 to 8 fields: `(F,)`, `(F, G)` and so on. The numbers are the compiler's own for these types. If
+-- one is wrong, the proofs for tuples in `proofs/Lib.antt` don't build.
+abbrev tuple_id : (size : ℕ) → ℕ
+tuple_id size = get_or [
+  0,
+  17940755541278097690,
+  6131031293254680128,
+  3305559096602154326,
+  8057822791792020444,
+  16275400202765855314,
+  10911590604991325752,
+  948326558551268302,
+  12095843007459663380
+] size 0
+
+abbrev sources_of : List ZeroField → List SourceType
+sources_of [] = []
+sources_of (f ∷ fs) = f.type ∷ sources_of fs
+
+abbrev zeros_in : (fs : List ZeroField) → NestedPairs (value_types (sources_of fs))
+zeros_in [] = tt
+zeros_in [ f ] = f.zero
+zeros_in (f ∷ g ∷ fs) = (f.zero, zeros_in (g ∷ fs))
+
+abbrev pub a_tuple : List ZeroField → ZeroField
+a_tuple fs =
+    field (tuple_source (tuple_id (length fs)) (sources_of fs)) (variant 0 (models_of fs))
+      (flatten (value_types (sources_of fs)) (zeros_in fs))
+
+-- A field that is a struct of its own, W, whose fields are `fs`.
+abbrev pub a_struct : (W : SourceType) (fs : List ZeroField) → W.Value → ZeroField
+a_struct W fs value = field W (variant 0 (models_of fs)) value
+
+abbrev pub names_of : List ZeroField → List Name
+names_of [] = []
+names_of (f ∷ fs) = f.type.name ∷ names_of fs
+
+-- What `zeros_are_valid` promises for one field, and for each of several.
+abbrev pub promise : ⦃D : Declarations⦄ → ZeroField → Formula
+promise f = zeros_mean f.type.name f.type.decode f.model f.zero
+
+abbrev pub promises : ⦃D : Declarations⦄ → List ZeroField → Formula
+promises [] = ftrue
+promises (f ∷ fs) = promise f ⋆ promises fs
+
+-- The promises for the first `n` fields.
+abbrev pub first_promises : ⦃D : Declarations⦄ → (n : ℕ) → List ZeroField → Formula
+first_promises zero _ = ftrue
+first_promises (suc _) [] = ftrue
+first_promises (suc n) (f ∷ fs) = promise f ⋆ first_promises n fs
+
+abbrev pub AllSeen : List ZeroField → Ends → Type 0
+AllSeen [] _ = ⊤
+AllSeen (f ∷ fs) π = (f.type.decode π f.model ≡ f.zero) × AllSeen fs π
+
+mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
+  -- ---- Copies of a promise
+
+  -- If P gives Q, then `n` copies of P give `n` of Q.
+  pub each_copy : {P Q : Formula} (n : ℕ) → (mean P ⊢ mean Q) → mean (copies n P) ⊢ mean (copies n Q)
+  each_copy zero one = itself
+  each_copy (suc n) one = mono one (each_copy n one)
+
+  -- What costs nothing can be had any number of times.
+  pub free : {P : Formula} (n : ℕ) → emp ⊢ mean P → emp ⊢ mean (copies n P)
+  free zero one = itself
+  free (suc n) one = add_emp ⨾ mono one (free n one)
+
+  -- ---- Reading zeros as a struct
+
+  -- A struct has no tag to say which variant it is, so reading that tag takes 0 bytes.
+  no_tag : (order : Endianness) → read_number order 0 zeros ≡ some 0
+  no_tag little_endian = refl
+  no_tag big_endian = refl
+
+  -- Zeros are read as the value `v` of the type `c`.
+  abbrev pub ReadsZeros : Concrete → Value → Type 0
+  ReadsZeros c v = (layout_for c).decode zeros ≡ some v
+
+  abbrev pub ReadEach : List Concrete → List Value → Type 0
+  ReadEach [] [] = ⊤
+  ReadEach (t ∷ ts) (v ∷ vs) = ReadsZeros t v × ReadEach ts vs
+  ReadEach _ _ = ⊥
+
+  abbrev LaidOut : List Concrete → Type 0
+  LaidOut [] = ⊤
+  LaidOut (t ∷ ts) = HasLayout t × LaidOut ts
+
+  laid_out : (ts : List Concrete)
+      → ((t : Concrete) (i : ℕ) → get_elem? ts i ≡ some t → HasLayout t) → LaidOut ts
+  laid_out [] _ = tt
+  laid_out (t ∷ ts) each = (each t 0 refl, laid_out ts λ u i e. each u (suc i) e)
+
+  has_a_value : {t : Concrete} {v : Value}
+      → HasLayout t → ReadsZeros t v → (layout_for t).inhabited ≡ true
+  has_a_value {t} {v} fits reads =
+      let stored = copies_lose S.declarations t (layout_for t) (layout_found fits) zeros v (λ _. refl) reads in
+      (is_layout_for fits).inhabited stored.0 v _ stored.1.1
+
+  none_absent : (ts : List Concrete) (vs : List Value) → LaidOut ts → ReadEach ts vs
+      → any (λ (extent : Extent). not extent.inhabited) (map extent_of (map layout_for ts)) ≡ false
+  none_absent [] [] _ _ = refl
+  none_absent [] (_ ∷ _) _ reads = absurd reads
+  none_absent (_ ∷ _) [] _ reads = absurd reads
+  none_absent (t ∷ ts) (v ∷ vs) laid reads =
+      λ i. not (has_a_value laid.0 reads.0 i) || none_absent ts vs laid.1 reads.1 i
+
+  abbrev decode_each : List Layout → Option Values
+  decode_each [] = some no_values
+  decode_each (l ∷ ls) = bind (l.decode zeros) λ v. bind (decode_each ls) λ vs. some (next_value v vs)
+
+  by_layouts : (fields : List Field) → decode_fields fields zeros ≡ decode_each (layouts_in fields)
+  by_layouts [] = refl
+  by_layouts (field ∷ fields) = λ i.
+      bind (field.layout.decode zeros) λ v. bind (by_layouts fields i) λ vs. some (next_value v vs)
+
+  reads_each : (ts : List Concrete) (vs : List Value) → ReadEach ts vs
+      → decode_each (map layout_for ts) ≡ some (to_values vs)
+  reads_each [] [] _ = refl
+  reads_each [] (_ ∷ _) reads = absurd reads
+  reads_each (_ ∷ _) [] reads = absurd reads
+  reads_each (t ∷ ts) (v ∷ vs) reads =
+      (λ i. bind (reads.0 i) λ x. bind (reads_each ts vs reads.1 i) λ xs. some (next_value x xs))
+
+  -- Zeros are read as the struct, if they are read as each of its fields.
+  pub struct_reads_each : {c : Concrete} (ts : List Concrete) (vs : List Value)
+      → IsStruct c ts
+      → HasLayout c
+      → ReadEach ts vs
+      → ReadsZeros c (aggregate c 0 (to_values vs))
+  struct_reads_each {c} ts vs it h reads =
+      let D = S.declarations in
+      let ls = map layout_for ts in
+      let laid = laid_out ts (λ _ i e. field_has_layout h (the_variant it.fields 0 refl) i e) in
+      let case = case_of default_repr 0 (map extent_of ls) in
+      let shape = arranged default_repr [ ls ] in
+      let Reads = λ (plan : Plan).
+        bind (read_number D.target.endianness plan.tag.size zeros)
+          (λ n. index_of_tag n 0 [ plan.tag_of case ] plan.untagged) ≡ some 0 in
+      let is_only : (with_no_tag D.target [ case ]).untagged ≡ some 0 =
+        subst
+          (λ b. bind
+              (get_elem? (cond {A = List Case} (b && all takes_no_room case.extents) [] [ case ]) 0)
+              (λ only. some only.index) ≡ some 0)
+          (sym (none_absent ts vs laid reads)) refl in
+      let reads_it : read_variant shape D.target zeros ≡ some 0 =
+        subst Reads (one_case D.target case)
+          ((λ i. bind (no_tag D.target.endianness i)
+              λ n. index_of_tag n 0 [ none ] (with_no_tag D.target [ case ]).untagged)
+            ∙ is_only) in
+      let fields = or_else [] (get_elem? shape.variants 0) in
+      let kept : layouts_in fields ≡ ls =
+        ap (λ all. or_else [] (get_elem? all 0))
+          (all_kept default_repr (best_plan D.target [ case ]).start 0 [ ls ]) in
+      ap (λ (l : Layout). l.decode zeros) (sym (structure_of h it.fields).is)
+      ∙ ap (λ s. decode_aggregate D.target c s zeros) (sym (it.in_order h))
+      ∙ (λ i. bind (reads_it i) λ k. bind (get_elem? shape.variants k) λ fields.
+          bind (decode_fields fields zeros) λ vs. some (aggregate c k vs))
+      ∙ λ i. bind ((by_layouts fields ∙ ap decode_each kept ∙ reads_each ts vs reads) i)
+          λ vs. some (aggregate c 0 vs)
+
+  -- ---- The promise for a struct, from those for its fields
+
+  -- Each of these fields holds a zero that we own.
+  abbrev own_each : List ZeroField → List Value → Assertion
+  own_each [] _ = emp
+  own_each (f ∷ fs) [] = emp
+  own_each (f ∷ fs) (v ∷ vs) = own f.type.name f.model v ∗ own_each fs vs
+
+  abbrev zeros_of_each : List ZeroField → Formula
+  zeros_of_each [] = ftrue
+  zeros_of_each (f ∷ fs) = zeros_as f.type.name f.model ⋆ zeros_of_each fs
+
+  swap_middle : (P Q X Y : Assertion) → (P ∗ X) ∗ (Q ∗ Y) ⊢ (P ∗ Q) ∗ (X ∗ Y)
+  swap_middle P Q X Y = assoc _ _ _ ⨾ mono itself (rotate _ _ _) ⨾ assoc' _ _ _
+
+  pair_copies : (P Q : Formula) (n : ℕ)
+      → mean (copies n P) ∗ mean (copies n Q) ⊢ mean (copies n (P ⋆ Q))
+  pair_copies P Q zero = first _
+  pair_copies P Q (suc n) = swap_middle _ _ _ _ ⨾ mono itself (pair_copies P Q n)
+
+  gathered : (fs : List ZeroField)
+      → mean (promises fs)
+        ⊢ truth ((π : Ends) → AllSeen fs π)
+          ∗ mean (fall (ℕ × LaidOut (types_of fs)) λ z. copies z.0 (zeros_of_each fs))
+  gathered [] = add_emp ⨾ mono (give λ _. tt) (for_all λ z. free z.0 itself)
+  gathered (f ∷ fs) =
+      mono itself (gathered fs)
+      ⨾ swap_middle _ _ _ _
+      ⨾ mono
+          (for_each_beside _ _ λ one.
+            comm _ _ ⨾ for_each_beside _ _ λ rest. forget ⨾ give λ π. (one π, rest π))
+          (for_all λ z.
+            mono (picking _ (z.0, z.1.0)) (picking _ (z.0, z.1.1)) ⨾ pair_copies _ _ z.0)
+
+  each_is_read : (fs : List ZeroField)
+      → mean (zeros_of_each fs)
+        ⊢ exists λ (z : (vs : List Value) × ReadEach (types_of fs) vs). own_each fs z.0
+  each_is_read [] = choosing _ ([], tt) itself
+  each_is_read (f ∷ fs) =
+      mono itself (each_is_read fs)
+      ⨾ for_each_beside _ _ λ v.
+        comm _ _
+        ⨾ for_each_beside _ _ λ vs.
+          comm _ _ ⨾ choosing _ (v.0 ∷ vs.0, (v.1, vs.1)) itself
+
+  -- The promises for its fields give the promise for a struct. `packs` says that owning the fields is owning
+  -- the struct, and `sees` that a contract sees the struct as `wrapped`.
+  struct_promise : (W : SourceType) (fs : List ZeroField)
+      → IsStruct (concrete_of W.name) (types_of fs)
+      → (let c = concrete_of W.name in
+          (vs : List Value) → ReadEach (types_of fs) vs
+            → own_each fs vs ⊢ own W.name (variant 0 (models_of fs)) (aggregate c 0 (to_values vs)))
+      → (wrapped : W.Value)
+      → ((π : Ends) → AllSeen fs π → W.decode π (variant 0 (models_of fs)) ≡ wrapped)
+      → mean (promises fs) ⊢ mean (zeros_mean W.name W.decode (variant 0 (models_of fs)) wrapped)
+  struct_promise W fs struct packs wrapped sees =
+      gathered fs
+      ⨾ mono
+          (for_each λ same. give λ π. sees π (same π))
+          (for_all λ z.
+            let laid = laid_out (types_of fs)
+              (λ _ i e. field_has_layout z.1 (the_variant struct.fields 0 refl) i e) in
+            picking _ (z.0, laid)
+            ⨾ each_copy z.0 (
+              each_is_read fs
+              ⨾ for_each λ vs.
+                choosing _ (_, struct_reads_each (types_of fs) vs.0 struct z.1 vs.1)
+                  (packs vs.0 vs.1)))
+
+  each_spread : (fs : List ZeroField) (vs : List Value) → ReadEach (types_of fs) vs
+      → spread (field_names (names_of fs)) (to_values vs) ≡ to_values vs
+  each_spread [] [] _ = refl
+  each_spread [] (_ ∷ _) reads = absurd reads
+  each_spread (_ ∷ _) [] reads = absurd reads
+  each_spread (_ ∷ fs) (v ∷ vs) reads = λ i. next_value v (each_spread fs vs reads.1 i)
+
+  each_trimmed : (fs : List ZeroField)
+      → trimmed (field_names (names_of fs)) (listed (models_of fs)) ≡ listed (models_of fs)
+  each_trimmed [] = refl
+  each_trimmed (f ∷ fs) = λ i. pair f.model (each_trimmed fs i)
+
+  each_owned : (fs : List ZeroField) (vs : List Value) → ReadEach (types_of fs) vs
+      → own_each fs vs
+        ⊢ mean (ffields (field_names (names_of fs)) (listed (models_of fs)) (to_values vs))
+  each_owned [] [] _ = itself
+  each_owned [] (_ ∷ _) reads = absurd reads
+  each_owned (_ ∷ _) [] reads = absurd reads
+  each_owned (_ ∷ fs) (_ ∷ vs) reads = mono itself (each_owned fs vs reads.1)
+
+  -- The same, with all that a proof has to say about the struct. W and T are the struct's `-source` and
+  -- `-type`, which the compiler writes. The four equations are `refl`, and `holds_always` is `λ _ _. tt`. They
+  -- make the compiler check that W is a plain struct whose fields are `fs`.
+  pub struct_returns : {subject : Subject} (e : Entry subject)
+      (W : SourceType) (T : DataType) (fs : List ZeroField)
+      {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition} {wrapped : W.Value}
+      → let a = arguments_of W.name in
+        let c = concrete_of W.name in
+        (known_by e.basics e.budget.callees subject.uses e.uses_hold).types id ≡ some d
+      → ◌≡◌ {A = Repr × Option (List (List Concrete))}
+          (d.repr, if_unrestricted d.repr.valid (defined_variants d arguments))
+          (default_repr, some [ types_of fs ])
+      → find_use (key_of_use (fields_use T)) subject.uses ≡ some (fields_use T)
+      → ◌≡◌ {A = Concrete × Concrete × Name × Name}
+          (instance_of id arguments, (fixed_in a).self, headed T.head (fixed_in a).self a,
+            fields_in T S.declarations a)
+          (c, c, W.name, variant_names [ names_of fs ])
+      → ((m : Model) (π : Ends) → invariant_in T S.declarations a m π)
+      → ((π : Ends) → AllSeen fs π → W.decode π (variant 0 (models_of fs)) ≡ wrapped)
+      → mean (promises fs) ⊢ mean (zeros_mean W.name W.decode (variant 0 (models_of fs)) wrapped)
+  struct_returns {subject} e W T fs known shape used is holds_always sees =
+      let K = known_by e.basics e.budget.callees subject.uses e.uses_hold in
+      let owns = use_among e.basics e.budget.callees subject.uses e.uses_hold (fields_use T) used in
+      let a = arguments_of W.name in
+      let m = variant 0 (models_of fs) in
+      let c = (fixed_in a).self in
+      let variants : fields_in T S.declarations a ≡ variant_names [ names_of fs ] = λ i. (is i).3 in
+      let struct : IsStruct (concrete_of W.name) (types_of fs) =
+        subst (λ c. IsStruct c (types_of fs)) (λ i. (is i).0) (is_struct K known shape) in
+      struct_promise W fs struct
+        (λ vs reads.
+          let v = aggregate c 0 (to_values vs) in
+          let same :
+              ◌≡◌ {A = Bool × Value × Model}
+                (ltb 0 (name_count (fields_in T S.declarations a)),
+                  aggregate c 0 (spread (name_at (fields_in T S.declarations a) 0) (to_values vs)),
+                  trimmed (name_at (fields_in T S.declarations a) 0) (right_of m))
+                (true, v, right_of m) =
+            (λ i. (ltb 0 (name_count (variants i)),
+                aggregate c 0 (spread (name_at (variants i) 0) (to_values vs)),
+                trimmed (name_at (variants i) 0) (right_of m)))
+            ∙ λ i. (true, aggregate c 0 (each_spread fs vs reads i), each_trimmed fs i) in
+          each_owned fs vs reads
+          ⨾ along (λ names. mean (ffields (name_at names 0) (right_of m) (to_values vs))) (sym variants)
+          ⨾ from_fields T owns a 0 (models_of fs) vs same (holds_always m)
+          ⨾ along (λ (z : Name × Concrete). own z.0 m (aggregate z.1 0 (to_values vs)))
+              (λ i. ((is i).2, (is i).1)))
+        _ sees
+
+  -- ---- Calling `zeros_are_valid`
+
+  -- Once a function's own promise Q is shown from the promise P that it holds, it may return.
+  pub making_promise : {A P Q : Assertion} {Known : Ends → Type 𝓁} {Shown : Model → Ends → Type 𝓁}
+      → ((π : Ends) → Shown (pair nil nil) π)
+      → P ⊢ Q
+      → A ∗ (observed Known ∗ (P ∗ emp))
+        ⊢ A ∗ exists λ (new : Model). observed (Shown new) ∗ (Q ∗ emp)
+  making_promise shown gives =
+      mono itself (choosing _ (pair nil nil) (mono (observed_mono λ π _. shown π) (mono gives itself)))
+
+  abbrev is_found : Option ZeroField → Bool
+  is_found none = false
+  is_found (some _) = true
+
+  one_more : (fs : List ZeroField) (n : ℕ) (f : ZeroField) → get_elem? fs n ≡ some f
+      → mean (promise f) ∗ mean (first_promises n fs) ⊢ mean (first_promises (suc n) fs)
+  one_more [] _ _ e = absurd (let no : false ≡ true = ap is_found e in cc only no)
+  one_more (g ∷ fs) zero f e = along (λ f. mean (promise f) ∗ emp) (sym (some-injective g f e))
+  one_more (g ∷ fs) (suc n) f e = rotate _ _ _ ⨾ mono itself (one_more fs n f e)
+
+  -- Call number `n` of `zeros_are_valid`, counted from 0, adds the promise of field `n` to those we hold.
+  pub next_promise : {during : Lifetime} {Known : Ends → Type 𝓁} {Ensured : Model → Ends → Type 𝓁}
+      {Learned : (new result : Model) → Ends → Type 𝓁} (fs : List ZeroField) (n : ℕ) {f : ZeroField}
+      → get_elem? fs n ≡ some f
+      → ((new result : Model) (π : Ends) → Learned new result π)
+      → CallExchange during Known (first_promises n fs) ftrue Ensured (λ _ _. promise f) Learned
+          (λ _. first_promises (suc n) fs)
+  next_promise fs n {f} e learned = record {
+    kept = mean (first_promises n fs);
+    gives = λ _ _. entailed (mono itself (second _ ⨾ add_emp));
+    takes = λ result _ _ _.
+        entailed (mono itself
+          (choosing _ nil (mono (observed_mono λ π _. learned nil result π) (one_more fs n f e))));
+  }
