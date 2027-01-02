@@ -3,17 +3,20 @@
 
 -- The words that this seed's contracts use.
 pub mod Lemmas  -- for proofs in other crates
+pub mod Lifetimes  -- the same, for fields with a lifetime
 from Prim.Native.Nat use suc, zero, ℕ
 from Rattle.core.specs use Ends, Name, ThisCall, zeros_as
 from RattleDenotation.Operations use Builtin
 from RattleDescriptions.Calls use panic
 from RattleDescriptions.Mode use panics_only_if
 from RattleIntegers.Integer use pos, ℤ
+from RattleLanguage.Bytes use range
+from RattleLanguage.Layout.Scalars use Niche
 from RattleLanguage.Types use Declarations
 from RattleOwnership.Formula use Formula, ftrue, ◌⋆◌
 from RattleOwnership.Formula.Binders use fall, ftruth
 from RattleOwnership.Name use concrete_of
-from RattleOwnership.Values use HasLayout
+from RattleOwnership.Values use HasLayout, layout_for
 from std.Logic use Lift, inl, inr, ◌⊎◌
 from std.Path use ◌≡◌
 
@@ -41,6 +44,15 @@ abbrev pub zeros_mean {𝓁} : ⦃D : Declarations⦄ → {Value : Type 0}
 zeros_mean T decode m value =
     ftruth ((ends : Ends) → decode ends m ≡ value)
     ⋆ fall (ℕ × HasLayout (concrete_of T)) λ z. copies z.0 (zeros_as T m)
+
+-- A niche is the numbers that no valid `T` holds. This says that 0 is the only one, so that `Option<T>` uses it
+-- for `None`, or that there are none, so that it puts a tag in front, which is 0 for `None`.
+abbrev pub LeavesZero : Niche → Type 0
+LeavesZero gap = (gap.numbers ≡ range 0 1) ⊎ (gap.numbers.size ≡ 0)
+
+-- Either way, zero bytes are the `None` of an `Option<T>`. That step is proved once, in `proofs/Lib.antt`.
+abbrev pub zero_is_none {𝓁} : ⦃D : Declarations⦄ → Name {𝓁} → Formula {𝓁}
+zero_is_none T = ftruth (HasLayout (concrete_of T) → LeavesZero (layout_for (concrete_of T)).niche)
 
 -- A function always returns, and never panics.
 pub record AlwaysReturns {κ} (total_if : ThisCall → Type κ) (allows : ThisCall → Builtin → Type κ) : Type κ where

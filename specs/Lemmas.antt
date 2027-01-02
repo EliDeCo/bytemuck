@@ -13,10 +13,12 @@ from Rattle.core.specs.Unsafe.Zeroed {𝓁} use zeros, zeros_as
 from RattleAssertions.Assertion {𝓁} use Assertion, Resources, emp, ◌∗◌, ◌⊢◌
 from RattleAssertions.Quantifiers use exists, truth
 from RattleChecker.Starred {𝓁} use CallExchange
-from RattleDescriptions.DataType {𝓁} use
-    DataType, fields_in, fields_use, fixed_in, headed, invariant_in
+from RattleDescriptions.DataType {𝓁} use DataType, fields_in, fields_use, fixed_in, headed, invariant_in
 from RattleDescriptions.Derived {𝓁} use arguments_of
+from RattleDescriptions.Prototype {𝓁} use least_pointer_measure
 from RattleGenerated.Logic.Types.Forms {𝓁} use flatten, tuple_source, value_types
+from RattleGenerated.Logic.Types.Kept {𝓁} use kept_invariants, no_invariant
+from RattleGenerated.Logic.Types.Pointers {𝓁, 𝓁} use fn_with, promising_nothing
 from RattleGenerated.Logic.Types.Values use NestedPairs
 from RattleIeee.Float use Format
 from RattleLanguage.Bytes use read_number
@@ -29,7 +31,7 @@ from RattleLanguage.Options use all, any, bind
 from RattleLanguage.Proofs.Copying use copies_lose
 from RattleLanguage.Syntax use IntTy, Repr, Ty, TypeDefinition, default_repr
 from RattleLanguage.Target use Endianness, big_endian, little_endian, signed_word, unsigned_word
-from RattleLanguage.Types use Concrete, Declarations, GenericArgs, instance_of
+from RattleLanguage.Types use Concrete, Declarations, GenericArgs, instance_of, no_args, witness_of
 from RattleLanguage.Value use Value, Values, aggregate, next_value, no_values, to_values
 from RattleOwnership.Builtin {𝓁} use
     HasBuiltins, ffields, field_names, name_at, name_count, spread, trimmed, variant_names
@@ -46,8 +48,8 @@ from RattleOwnership.Setting {𝓁} use
     Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
 from RattleOwnership.Slice {𝓁} use Array
 from RattleOwnership.Source {𝓁} use
-    SourceType, bool_source, char_source, float_source, pointer_source, signed_source, unit_source,
-    unsigned_source
+    SourceType, bool_source, char_source, float_source, mut_source, pointer_source, ref_source, signed_source,
+    unit_source, unsigned_source
 from RattleOwnership.Values use HasLayout, layout_for, or_else, plain
 from RattleSep.Places.Aggregates use arranged
 from RattleSep.Places.Typing use
@@ -179,6 +181,83 @@ mod _ ⦃D : Declarations⦄ where
   abbrev pub an_atomic : ZeroField → ZeroField
   an_atomic F = field (core.sync-atomic-plain-Atomic-source D F.type) (number 0) tt
 
+  -- T is the type inside, which has to be `ZeroableInOption`.
+  abbrev pub an_option : SourceType → ZeroField
+  an_option T = field (core.option-Option-source D T) (variant 0 []) none
+
+  -- The type `NonZero<T>`: T, the number that the compiler gives to `impl Integer for T`, and `T::Inner`. If a
+  -- number is wrong, the proof for that type in `proofs/Lib.antt` doesn't build. Contracts see the value as a T.
+  abbrev non_zero : (T : SourceType) → ℕ → (Inner : SourceType) → (Inner.Value → T.Value) → SourceType
+  non_zero T id Inner as_number =
+      let N = core.num-nonzero-NonZero-source D T (witness_of id no_args) Inner (kept_invariants [ no_invariant ]) in
+      record { name = N.name; Value = T.Value; decode = λ π m. N.decode π m as_number }
+
+  abbrev pub non_zero_u8 : SourceType
+  non_zero_u8 = non_zero (unsigned_source IntTy.u8) 10632139188582064868 (core.num-nonzero-InnerU8-source D) λ n. n
+
+  abbrev pub non_zero_u16 : SourceType
+  non_zero_u16 = non_zero (unsigned_source IntTy.u16) 16625567252454157487 (core.num-nonzero-InnerU16-source D) λ n. n
+
+  abbrev pub non_zero_u32 : SourceType
+  non_zero_u32 = non_zero (unsigned_source IntTy.u32) 17805037564976290529 (core.num-nonzero-InnerU32-source D) λ n. n
+
+  abbrev pub non_zero_u64 : SourceType
+  non_zero_u64 = non_zero (unsigned_source IntTy.u64) 2477543108492531164 (core.num-nonzero-InnerU64-source D) λ n. n
+
+  abbrev pub non_zero_u128 : SourceType
+  non_zero_u128 = non_zero (unsigned_source IntTy.u128) 15262574433892716087 (core.num-nonzero-InnerU128-source D) λ n. n
+
+  abbrev pub non_zero_usize : SourceType
+  non_zero_usize = non_zero (unsigned_source (unsigned_word D.target)) 2603853978767247125
+      (core.num-nonzero-InnerUsize-source D) λ n. n
+
+  abbrev pub non_zero_i8 : SourceType
+  non_zero_i8 = non_zero (signed_source IntTy.i8) 9754073603009675472 (core.num-nonzero-InnerI8-source D) λ n. n
+
+  abbrev pub non_zero_i16 : SourceType
+  non_zero_i16 = non_zero (signed_source IntTy.i16) 11871112858642599995 (core.num-nonzero-InnerI16-source D) λ n. n
+
+  abbrev pub non_zero_i32 : SourceType
+  non_zero_i32 = non_zero (signed_source IntTy.i32) 13180624610430769829 (core.num-nonzero-InnerI32-source D) λ n. n
+
+  abbrev pub non_zero_i64 : SourceType
+  non_zero_i64 = non_zero (signed_source IntTy.i64) 11344428097177176208 (core.num-nonzero-InnerI64-source D) λ n. n
+
+  abbrev pub non_zero_i128 : SourceType
+  non_zero_i128 = non_zero (signed_source IntTy.i128) 715705490690920307 (core.num-nonzero-InnerI128-source D) λ n. n
+
+  abbrev pub non_zero_isize : SourceType
+  non_zero_isize = non_zero (signed_source (signed_word D.target)) 7170126855336092225
+      (core.num-nonzero-InnerIsize-source D) λ n. n
+
+  -- The types `NonNull<T>`, `&T`, `&mut T`, `&[T]`, `&mut [T]` and `&str`, where κ is the lifetime.
+  abbrev pub non_null_to : SourceType → SourceType
+  non_null_to = core.ptr-NonNull-source D
+
+  abbrev pub ref_to : Lifetime → SourceType → SourceType
+  ref_to = ref_source
+
+  abbrev pub mut_to : Lifetime → SourceType → SourceType
+  mut_to = mut_source
+
+  abbrev pub ref_slice_of : Lifetime → SourceType → SourceType
+  ref_slice_of = core.slice-RefSlice-source D
+
+  abbrev pub mut_slice_of : Lifetime → SourceType → SourceType
+  mut_slice_of = core.slice-MutSlice-source D
+
+  abbrev pub ref_str : Lifetime → SourceType
+  ref_str = core.str-RefStr-source D
+
+  -- `fn(A, B) -> R` is `fn_to [ A, B ] R`, and so is an `unsafe` one.
+  abbrev pub fn_to : (parameters : List SourceType) (result : SourceType) → SourceType
+  fn_to parameters result = fn_with false least_pointer_measure 0 (λ _. []) (λ _. result ∷ parameters)
+      λ _. promising_nothing _ _
+
+  -- The same for `extern "C" fn(A, B) -> R`.
+  abbrev pub extern_fn_to : (parameters : List SourceType) (result : SourceType) → SourceType
+  extern_fn_to parameters result = core.ffi-function-ExternFn-source D (fn_to parameters result)
+
   abbrev pub a_phantom_data : SourceType → ZeroField
   a_phantom_data T = field (core.marker-PhantomData-source D T) (variant 0 []) (record {})
 
@@ -203,7 +282,7 @@ models_of (f ∷ fs) = f.model ∷ models_of fs
 
 -- A tuple of 1 to 8 fields: `(F,)`, `(F, G)` and so on. The numbers are the compiler's own for these types. If
 -- one is wrong, the proofs for tuples in `proofs/Lib.antt` don't build.
-abbrev tuple_id : (size : ℕ) → ℕ
+abbrev pub tuple_id : (size : ℕ) → ℕ
 tuple_id size = get_or [
   0,
   17940755541278097690,
@@ -272,7 +351,7 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
   -- ---- Reading zeros as a struct
 
   -- A struct has no tag to say which variant it is, so reading that tag takes 0 bytes.
-  no_tag : (order : Endianness) → read_number order 0 zeros ≡ some 0
+  pub no_tag : (order : Endianness) → read_number order 0 zeros ≡ some 0
   no_tag little_endian = refl
   no_tag big_endian = refl
 
@@ -308,11 +387,11 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
   none_absent (t ∷ ts) (v ∷ vs) laid reads =
       λ i. not (has_a_value laid.0 reads.0 i) || none_absent ts vs laid.1 reads.1 i
 
-  abbrev decode_each : List Layout → Option Values
+  abbrev pub decode_each : List Layout → Option Values
   decode_each [] = some no_values
   decode_each (l ∷ ls) = bind (l.decode zeros) λ v. bind (decode_each ls) λ vs. some (next_value v vs)
 
-  by_layouts : (fields : List Field) → decode_fields fields zeros ≡ decode_each (layouts_in fields)
+  pub by_layouts : (fields : List Field) → decode_fields fields zeros ≡ decode_each (layouts_in fields)
   by_layouts [] = refl
   by_layouts (field ∷ fields) = λ i.
       bind (field.layout.decode zeros) λ v. bind (by_layouts fields i) λ vs. some (next_value v vs)
@@ -521,6 +600,22 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
   one_more (g ∷ fs) zero f e = along (λ f. mean (promise f) ∗ emp) (sym (some-injective g f e))
   one_more (g ∷ fs) (suc n) f e = rotate _ _ _ ⨾ mono itself (one_more fs n f e)
 
+  -- A call whose promise gives that of field `n` adds it to those we hold.
+  pub next_from : {during : Lifetime} {Known : Ends → Type 𝓁} {Ensured : Model → Ends → Type 𝓁}
+      {Learned : (new result : Model) → Ends → Type 𝓁} (fs : List ZeroField) (n : ℕ) {f called : ZeroField}
+      → get_elem? fs n ≡ some f
+      → mean (promise called) ⊢ mean (promise f)
+      → ((new result : Model) (π : Ends) → Learned new result π)
+      → CallExchange during Known (first_promises n fs) ftrue Ensured (λ _ _. promise called) Learned
+          (λ _. first_promises (suc n) fs)
+  next_from fs n {f} e gives learned = record {
+    kept = mean (first_promises n fs);
+    gives = λ _ _. entailed (mono itself (second _ ⨾ add_emp));
+    takes = λ result _ _ _.
+        entailed (mono itself
+          (choosing _ nil (mono (observed_mono λ π _. learned nil result π) (mono gives itself ⨾ one_more fs n f e))));
+  }
+
   -- Call number `n` of `zeros_are_valid`, counted from 0, adds the promise of field `n` to those we hold.
   pub next_promise : {during : Lifetime} {Known : Ends → Type 𝓁} {Ensured : Model → Ends → Type 𝓁}
       {Learned : (new result : Model) → Ends → Type 𝓁} (fs : List ZeroField) (n : ℕ) {f : ZeroField}
@@ -528,10 +623,4 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
       → ((new result : Model) (π : Ends) → Learned new result π)
       → CallExchange during Known (first_promises n fs) ftrue Ensured (λ _ _. promise f) Learned
           (λ _. first_promises (suc n) fs)
-  next_promise fs n {f} e learned = record {
-    kept = mean (first_promises n fs);
-    gives = λ _ _. entailed (mono itself (second _ ⨾ add_emp));
-    takes = λ result _ _ _.
-        entailed (mono itself
-          (choosing _ nil (mono (observed_mono λ π _. learned nil result π) (one_more fs n f e))));
-  }
+  next_promise fs n {f} e learned = next_from fs n {called = f} e itself learned

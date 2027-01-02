@@ -8,6 +8,7 @@ description = "A crate for mucking around with piles of bytes."
 license = "Zlib OR Apache-2.0 OR MIT"
 repository = "https://github.com/EliDeCo/bytemuck"
 keywords = ["transmute", "bytes", "casting"]
+no_std = true
 
 [toolchain]
 rattle = "0.1.0"

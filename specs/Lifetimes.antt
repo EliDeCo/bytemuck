@@ -1,0 +1,758 @@
+-- Copyright 2026 maraca contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- For fields with a lifetime. Calls are checked for every lifetime, so the call for a field `Option<&'a T>` promises
+-- something about `Option<&'_ T>`. These lemmas turn that into what the struct needs.
+from RattleGenerated.Prelude use ThisTarget, ⊤
+mod Lifetimes {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
+from Rattle.bytemuck.specs.Lemmas {𝓁} use
+    ReadEach, ReadsZeros, ZeroField, by_layouts, decode_each, each_copy, first_promises, next_from, promise,
+    tuple_id
+use Rattle.core.contracts {𝓁} as core
+from Rattle.core.specs.Lemmas.Objects.Tails.Cells {𝓁} use cell_out
+from Rattle.core.specs.Lemmas.Unsafe.Memory.Rooms {𝓁} use empty_owned, room_id, room_meaning, value_in, value_out
+from Rattle.core.specs.Lemmas.Unsafe.Memory.SlotLayout {𝓁} use IsSlotFor, keeps_bytes
+from Rattle.core.specs.Lemmas.Unsafe.Slices {𝓁} use slices_used
+from Rattle.core.specs.Unsafe.Slot.Owning use ReadsAs
+from Rattle.core.specs.Unsafe.Zeroed {𝓁} use zeros
+from RattleAssertions.Assertion {𝓁} use Resources, ◌⊢◌
+from RattleChecker.Starred {𝓁} use CallExchange
+from RattleDescriptions.DataType {𝓁} use DataType, fields_in, fields_use, fixed_in, headed, invariant_in
+from RattleDescriptions.Derived {𝓁} use arguments_of
+from RattleDescriptions.Linking.Builtins {𝓁} use has_arrays, has_mut_slices, has_ref_slices
+from RattleDescriptions.Tuple {𝓁} use tuple_type
+from RattleDescriptions.Use {𝓁} use Use
+from RattleGenerated.Logic.Types.Forms {𝓁} use no_layout
+from RattleLanguage.Bytes use read_number, read_provenance
+from RattleLanguage.Layout use Layout, extent_of, layout_within
+from RattleLanguage.Layout.Rules use best_plan, cases_from
+from RattleLanguage.Layout.Scalars use pointer_layout
+from RattleLanguage.Layout.Shapes use
+    Field, Shape, array_shape, decode_aggregate, decode_fields, elements, read_variant
+from RattleLanguage.Options use bind, only_if, traverse
+from RattleLanguage.Proofs.Options use bind_found
+from RattleLanguage.Proofs.Usable.Layouts use is_proper_within
+from RattleLanguage.Syntax use Repr, TypeDefinition, default_repr
+from RattleLanguage.Target use Endianness, PointerSize, big_endian, bits32, bits64, little_endian, unsigned_word
+from RattleLanguage.Types use Concrete, GenericArgs, array_of, instance_of, variants_of
+from RattleLanguage.Value use Value, Values, aggregate, next_value, no_values, to_values
+from RattleOwnership.Builtin {𝓁} use
+    DataOf, HasBuiltins, ffields, field_names, name_at, name_count, spread, trimmed, variant_names
+from RattleOwnership.Ends use Ends
+from RattleOwnership.Formula {𝓁} use ftrue
+from RattleOwnership.Lifetime use Lifetime
+from RattleOwnership.Meaning {𝓁} use mean, own
+from RattleOwnership.Model use Model, left_of, number, pair, right_of
+from RattleOwnership.Name {𝓁} use Name, args, concrete_of, nothing
+from RattleOwnership.References use variant_number
+from RattleOwnership.Setting {𝓁} use
+    Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
+from RattleOwnership.Slice {𝓁} use Array, element_names
+from RattleOwnership.Source {𝓁} use SourceType
+from RattleOwnership.Stored.Setting {𝓁} use Defines
+from RattleOwnership.Values use
+    HasLayout, HasVariants, first_value, hides_niche, int_type, layout_for, non_null_type, other_values, shape_for,
+    values_in
+from RattleSep.Places.Aggregates use arranged
+from RattleSep.Places.Arrays {𝓁} use element_layout
+from RattleSep.Places.Layouts use is_arranged
+from RattleSep.Places.Offsets {𝓁} use array_is
+from RattleSep.Places.Typing use
+    array_variants, defined_as, field_has_layout, layout_is, structure_of, the_variant
+from RattleSep.Places.Variants use all_kept, deeper, layouts_in
+from RattleSep.Statements.Known use Known, known_part, known_variants
+from RattleSpecs.Contract {𝓁} use the_logic
+from RattleSpecs.Proofs.SepAssertion {𝓁} use alone, along, first, forget, itself, mono, ◌⨾◌
+from RattleSpecs.Proofs.SepQuantifiers use choosing, for_all, for_each, give, picking
+from RattleStatements.Proofs.Calls {𝓁} use known_by
+from RattleStatements.Proofs.DataType {𝓁} use owns_its_fields
+from RattleTypes.Builtin.Owned {𝓁} use data_pack, data_unpack
+from RattleTypes.Observing use observed_always
+from RattleTypes.Rules.Ownership {𝓁} use pack
+from RattleTypes.Slice {𝓁} use HasSlices
+from RattleTypes.Slice.Arrays {𝓁} use array_pack, array_unpack
+from RattleTyping.Entry {𝓁} use Entry, Subject
+from RattleTyping.Givens {𝓁} use use_among
+from RattleTyping.Givens use find_use, key_of_use
+from native.Bool use leb, ltb
+from native.List use get_elem?, length, replicate
+from std.List use List, [], map, ◌∷◌
+from std.Option use Option, none, none-ne-some, some, some-injective
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ where
+  -- ---- Structs and enums, as they lie in memory
+
+  -- The type `c` has these variants, with no say of its own in how they lie. A struct has one variant.
+  pub record IsPlain (c : Concrete) (variants : List (List Concrete)) : Type 0 where
+    pub fields : HasVariants c (hides_niche c) variants
+    pub in_order : HasLayout c → arranged default_repr (map (map layout_for) variants) ≡ shape_for c
+
+  mapped_by : {A B : Type 0} (f : A → Option B) (g : A → B) → ((a : A) (b : B) → f a ≡ some b → g a ≡ b)
+      → (list : List A) (found : List B) → traverse f list ≡ some found → map g list ≡ found
+  mapped_by f g same [] found e = some-injective [] found e
+  mapped_by f g same (a ∷ list) found e =
+      let (b, is_b, more) = bind_found (f a) (λ b. bind (traverse f list) λ bs. some (b ∷ bs)) e in
+      let (bs, are_bs, is) = bind_found (traverse f list) (λ bs. some (b ∷ bs)) more in
+      (λ i. same a b is_b i ∷ mapped_by f g same list bs are_bs i) ∙ some-injective (b ∷ bs) found is
+
+  -- The three equations are `refl`.
+  pub is_plain : {id : ℕ} {arguments : GenericArgs} {variants : List (List Concrete)} {d : TypeDefinition} (K : Known)
+      → K.types id ≡ some d
+      → variants_of (known_part K) (instance_of id arguments) ≡ some variants
+      → d.repr ≡ default_repr
+      → IsPlain (instance_of id arguments) variants
+  is_plain {id} {arguments} {variants} {d} K found are_variants repr =
+      let D = S.declarations in
+      let c = instance_of id arguments in
+      let is_defined = K.has_types id d found in
+      let known = known_variants K c variants are_variants in
+      let range = (defined_as is_defined arguments).1 ∙ ap (λ (r : Repr). r.valid) repr in
+      let fields : HasVariants c (hides_niche c) variants =
+        record { variants_are = known; hides_is = refl; unrestricted = range; } in
+      let depth = D.limits.max_type_depth in
+      let f = layout_within D depth in
+      record {
+        fields = fields;
+        in_order = λ laid.
+            let how =
+              is_arranged f (is_proper_within D depth) id arguments d (shape_for c) is_defined
+                (structure_of laid fields).has_shape in
+            let types = some-injective variants how.types (sym known ∙ how.are_types) in
+            let layouts =
+              mapped_by (traverse f) (map layout_for)
+                (mapped_by f layout_for λ t l h. layout_is t l (deeper depth t l h))
+                variants how.layouts (ap (traverse (traverse f)) types ∙ how.laid_out) in
+            (λ i. arranged (sym repr i) (layouts i)) ∙ how.is;
+      }
+
+
+mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
+  -- F and G are one type at two lifetimes: if its bytes are all 0, whoever owns it as an F owns it as a G.
+  pub record Switch (F G : Name) : Type (𝓁 + 1) where
+    pub alike : concrete_of F ≡ concrete_of G
+    pub owns : (m : Model) (v : Value) → HasLayout (concrete_of F) → ReadsZeros (concrete_of F) v
+        → own F m v ⊢ own G m v
+
+  -- A type with no lifetime that changes.
+  pub stays : {F : Name} → Switch F F
+  stays = record { alike = refl; owns = λ _ _ _ _. itself }
+
+  -- ---- What is read from zeros, field by field
+
+  found_before : {A C : Type 0} (f : A → C) (list : List A) (k : ℕ) {c : C} → get_elem? (map f list) k ≡ some c
+      → (a : A) × (get_elem? list k ≡ some a) × (f a ≡ c)
+  found_before f [] k {c} e = absurd (none-ne-some c e)
+  found_before f (a ∷ _) zero {c} e = (a, refl, some-injective (f a) c e)
+  found_before f (_ ∷ rest) (suc k) e = found_before f rest k e
+
+  found_after : {A C : Type 0} (f : A → C) (list : List A) (k : ℕ) {a : A} → get_elem? list k ≡ some a
+      → get_elem? (map f list) k ≡ some (f a)
+  found_after f [] k {a} e = absurd (none-ne-some a e)
+  found_after f (b ∷ _) zero {a} e = ap (λ x. some (f x)) (some-injective b a e)
+  found_after f (_ ∷ rest) (suc k) e = found_after f rest k e
+
+  each_is_read : (ts : List Concrete) (values : Values) → decode_each (map layout_for ts) ≡ some values
+      → (vs : List Value) × ReadEach ts vs × (to_values vs ≡ values)
+  each_is_read [] values e = ([], tt, some-injective no_values values e)
+  each_is_read (t ∷ ts) values e =
+      let (v, reads, rest) = bind_found ((layout_for t).decode zeros)
+        (λ v. bind (decode_each (map layout_for ts)) λ vs. some (next_value v vs)) e in
+      let (others, found, same) = bind_found (decode_each (map layout_for ts))
+        (λ vs. some (next_value v vs)) rest in
+      let (vs, each, are) = each_is_read ts others found in
+      (v ∷ vs, (reads, each), ap (next_value v) are ∙ some-injective (next_value v others) values same)
+
+  -- Zeros are read as some variant, whose fields are all read from zeros too.
+  pub record IsRead (c : Concrete) (variants : List (List Concrete)) (v : Value) : Type 0 where
+    pub variant : ℕ
+    pub types : List Concrete
+    pub values : List Value
+    pub is_variant : get_elem? variants variant ≡ some types
+    pub laid : (t : Concrete) (i : ℕ) → get_elem? types i ≡ some t → HasLayout t
+    pub reads : ReadEach types values
+    pub value_is : aggregate c variant (to_values values) ≡ v
+
+  shape_is_read : (c : Concrete) (shape : Shape) (variants : List (List Concrete)) {v : Value}
+      → map layouts_in shape.variants ≡ map (map layout_for) variants
+      → ((k i : ℕ) (ts : List Concrete) (t : Concrete)
+          → get_elem? variants k ≡ some ts → get_elem? ts i ≡ some t → HasLayout t)
+      → decode_aggregate S.declarations.target c shape zeros ≡ some v
+      → IsRead c variants v
+  shape_is_read c shape variants {v} kept laid e =
+      let last = λ (k : ℕ) (values : Values). some (aggregate c k values) in
+      let read = λ (k : ℕ) (fields : List Field). bind (decode_fields fields zeros) (last k) in
+      let (k, _, rest) = bind_found (read_variant shape S.declarations.target zeros)
+        (λ k. bind (get_elem? shape.variants k) (read k)) e in
+      let (fields, is_k, more) = bind_found (get_elem? shape.variants k) (read k) rest in
+      let (values, found, is) = bind_found (decode_fields fields zeros) (last k) more in
+      let (ts, is_variant, same) = found_before (map layout_for) variants k
+        (ap (λ all. get_elem? all k) (sym kept) ∙ found_after layouts_in shape.variants k is_k) in
+      let (vs, reads, are) = each_is_read ts values
+        (ap decode_each same ∙ sym (by_layouts fields) ∙ found) in
+      record {
+        variant = k;
+        types = ts;
+        values = vs;
+        is_variant = is_variant;
+        laid = λ t i. laid k i ts t is_variant;
+        reads = reads;
+        value_is = ap (aggregate c k) are ∙ some-injective (aggregate c k values) v is;
+      }
+
+  plain_is_read : {c : Concrete} (variants : List (List Concrete)) {v : Value}
+      → IsPlain c variants → HasLayout c → ReadsZeros c v → IsRead c variants v
+  plain_is_read {c} variants {v} it h reads =
+      let D = S.declarations in
+      let ls = map (map layout_for) variants in
+      let cases = cases_from default_repr 0 (map (map extent_of) ls) in
+      shape_is_read c (arranged default_repr ls) variants
+        (all_kept default_repr (best_plan D.target cases).start 0 ls)
+        (λ k i ts t is_k is_i. field_has_layout h (the_variant it.fields k is_k) i is_i)
+        (ap (λ s. decode_aggregate D.target c s zeros) (it.in_order h)
+          ∙ ap (λ (l : Layout). l.decode zeros) (structure_of h it.fields).is ∙ reads)
+
+  -- ---- Structs and enums
+
+  -- One for each field, `[ a, b ]`, and then a list of those, one for each variant.
+  pub data Switches : List Name → List Name → Type (𝓁 + 1) where
+    [] : Switches [] []
+    ◌∷◌ : {F G : Name} {Fs Gs : List Name} → Switch F G → Switches Fs Gs → Switches (F ∷ Fs) (G ∷ Gs)
+
+  pub data AllSwitch : List (List Name) → List (List Name) → Type (𝓁 + 1) where
+    [] : AllSwitch [] []
+    ◌∷◌ : {Fs Gs : List Name} {Fss Gss : List (List Name)}
+        → Switches Fs Gs → AllSwitch Fss Gss → AllSwitch (Fs ∷ Fss) (Gs ∷ Gss)
+
+  same_trimmed : {Fs Gs : List Name} → Switches Fs Gs → (m : Model)
+      → trimmed (field_names Gs) m ≡ trimmed (field_names Fs) m
+  same_trimmed [] _ = refl
+  same_trimmed (_ ∷ each) m = ap (pair (left_of m)) (same_trimmed each (right_of m))
+
+  same_spread : {Fs Gs : List Name} → Switches Fs Gs → (values : Values)
+      → spread (field_names Gs) values ≡ spread (field_names Fs) values
+  same_spread [] _ = refl
+  same_spread (_ ∷ each) values = ap (next_value (first_value values)) (same_spread each (other_values values))
+
+  same_count : {Fss Gss : List (List Name)} → AllSwitch Fss Gss
+      → name_count (variant_names Fss) ≡ name_count (variant_names Gss)
+  same_count [] = refl
+  same_count (_ ∷ all) = ap suc (same_count all)
+
+  -- The fields of variant `k`, before and after.
+  record AtVariant (Fss Gss : List (List Name)) (k : ℕ) (ts : List Concrete) : Type (𝓁 + 1) where
+    before : List Name
+    after : List Name
+    each : Switches before after
+    types_are : map concrete_of before ≡ ts
+    is_before : name_at (variant_names Fss) k ≡ field_names before
+    is_after : name_at (variant_names Gss) k ≡ field_names after
+
+  at_variant : {Fss Gss : List (List Name)} → AllSwitch Fss Gss → (k : ℕ) (ts : List Concrete)
+      → get_elem? (map (map concrete_of) Fss) k ≡ some ts → AtVariant Fss Gss k ts
+  at_variant [] _ ts e = absurd (none-ne-some ts e)
+  at_variant (◌∷◌ {Fs} {Gs} each _) zero ts e = record {
+    before = Fs;
+    after = Gs;
+    each = each;
+    types_are = some-injective (map concrete_of Fs) ts e;
+    is_before = refl;
+    is_after = refl;
+  }
+  at_variant (_ ∷ all) (suc k) ts e =
+      let it = at_variant all k ts e in
+      record {
+        before = it.before;
+        after = it.after;
+        each = it.each;
+        types_are = it.types_are;
+        is_before = it.is_before;
+        is_after = it.is_after;
+      }
+
+  fields_switch : {Fs Gs : List Name} → Switches Fs Gs → (m : Model) (vs : List Value)
+      → ((t : Concrete) (i : ℕ) → get_elem? (map concrete_of Fs) i ≡ some t → HasLayout t)
+      → ReadEach (map concrete_of Fs) vs
+      → mean (ffields (field_names Fs) m (to_values vs)) ⊢ mean (ffields (field_names Gs) m (to_values vs))
+  fields_switch [] _ _ _ _ = itself
+  fields_switch (_ ∷ _) _ [] _ reads = absurd reads
+  fields_switch (one ∷ each) m (v ∷ vs) laid reads =
+      mono (one.owns (left_of m) v (laid _ 0 refl) reads.0)
+        (fields_switch each (right_of m) vs (λ t i e. laid t (suc i) e) reads.1)
+
+  abbrev variant_in : Value → ℕ
+  variant_in (aggregate _ k _) = k
+  variant_in _ = 0
+
+  data_switch : (c : Concrete) {Fss Gss : List (List Name)} → AllSwitch Fss Gss
+      → (m : Model) (v : Value) → IsRead c (map (map concrete_of) Fss) v
+      → own (DataOf c (variant_names Fss)) m v ⊢ own (DataOf c (variant_names Gss)) m v
+  data_switch c {Fss} {Gss} all m v it =
+      let at = at_variant all it.variant it.types it.is_variant in
+      let Fields = λ (names : Name) (v : Value). mean (ffields names (right_of m) (values_in v)) in
+      data_unpack _ _ _ _
+      ⨾ for_each λ d.
+        let k : variant_number m ≡ it.variant = ap variant_in (d.value_is ∙ sym it.value_is) in
+        let before = ap (name_at (variant_names Fss)) k ∙ at.is_before in
+        let after = ap (name_at (variant_names Gss)) k ∙ at.is_after in
+        along (λ names. Fields names v) before
+        ⨾ along (Fields (field_names at.before)) (sym it.value_is)
+        ⨾ fields_switch at.each (right_of m) it.values
+            (subst (λ ts. (t : Concrete) (i : ℕ) → get_elem? ts i ≡ some t → HasLayout t) (sym at.types_are) it.laid)
+            (subst (λ ts. ReadEach ts it.values) (sym at.types_are) it.reads)
+        ⨾ along (Fields (field_names at.after)) it.value_is
+        ⨾ along (λ names. Fields names v) (sym after)
+        ⨾ data_pack (record {
+            in_range = ap (ltb (variant_number m)) (sym (same_count all)) ∙ d.in_range;
+            model_is = d.model_is;
+            is_trimmed =
+                ap (λ names. trimmed names (right_of m)) after
+                ∙ same_trimmed at.each (right_of m)
+                ∙ ap (λ names. trimmed names (right_of m)) (sym before)
+                ∙ d.is_trimmed;
+            value_is =
+                ap (aggregate c (variant_number m)) (
+                  ap (λ names. spread names (values_in v)) after
+                  ∙ same_spread at.each (values_in v)
+                  ∙ ap (λ names. spread names (values_in v)) (sym before))
+                ∙ d.value_is;
+          })
+
+  -- That F and G are the plain type `T` with these fields, and that this crate knows it. All of it computes.
+  abbrev pub ArePlain : {subject : Subject} (e : Entry subject) (T : DataType) (F G : Name) (Fss Gss : List (List Name))
+      → ℕ → GenericArgs → TypeDefinition → Type (𝓁 + 3)
+  ArePlain {subject} e T F G Fss Gss id arguments d =
+      let K = known_by e.basics e.budget.callees subject.uses e.uses_hold in
+      let a = arguments_of F in
+      let b = arguments_of G in
+      let D = S.declarations in
+      let c = concrete_of F in
+      ◌≡◌
+        {A = (Option TypeDefinition × Repr × Option (List (List Concrete)) × Concrete × Concrete × Concrete × Concrete)
+              × (Name × Name × Name × Name) × Option Use}
+        ((K.types id, d.repr, variants_of (known_part K) (instance_of id arguments),
+            instance_of id arguments, concrete_of G, (fixed_in a).self, (fixed_in b).self),
+          (headed T.head (fixed_in a).self a, headed T.head (fixed_in b).self b, fields_in T D a, fields_in T D b),
+          find_use (key_of_use (fields_use T)) subject.uses)
+        ((some d, default_repr, some (map (map concrete_of) Fss), c, c, c, c),
+          (F, G, variant_names Fss, variant_names Gss),
+          some (fields_use T))
+
+  -- Your own struct or enum, where T is its `-type`, which the compiler writes. The last two arguments are `refl` and
+  -- `λ _ _. tt`.
+  pub struct_at : {subject : Subject} (e : Entry subject) (T : DataType) {F G : Name} {Fss Gss : List (List Name)}
+      {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition}
+      → AllSwitch Fss Gss
+      → ArePlain e T F G Fss Gss id arguments d
+      → ((m : Model) (π : Ends) → invariant_in T S.declarations (arguments_of G) m π)
+      → Switch F G
+  struct_at {subject} e T {F} {G} {Fss} {Gss} all is holds_always =
+      let K = known_by e.basics e.budget.callees subject.uses e.uses_hold in
+      let owner = owns_its_fields T
+        (use_among e.basics e.budget.callees subject.uses e.uses_hold (fields_use T) (λ i. (is i).2)) in
+      let tss = map (map concrete_of) Fss in
+      let it : IsPlain (concrete_of F) tss =
+        subst (λ c. IsPlain c tss) (λ i. ((is i).0).3)
+          (is_plain K (λ i. ((is i).0).0) (λ i. ((is i).0).2) (λ i. ((is i).0).1)) in
+      record {
+        alike = λ i. sym (λ j. ((is j).0).4) i;
+        owns = λ m v h reads.
+            along (λ N. own N m v) (λ i. sym (λ j. ((is j).1).0) i)
+            ⨾ (owner (arguments_of F)).opens m v
+            ⨾ first _
+            ⨾ along (λ (z : Concrete × Name). own (DataOf z.0 z.1) m v) (λ i. (((is i).0).5, ((is i).1).2))
+            ⨾ data_switch (concrete_of F) all m v (plain_is_read tss it h reads)
+            ⨾ along (λ (z : Concrete × Name). own (DataOf z.0 z.1) m v)
+                (λ i. sym (λ j. (((is j).0).6, ((is j).1).3)) i)
+            ⨾ alone
+            ⨾ mono itself (observed_always (holds_always m))
+            ⨾ (owner (arguments_of G)).closes m v
+            ⨾ along (λ N. own N m v) (λ i. ((is i).1).1);
+      }
+
+  -- The equation is `refl` in each of these.
+  pub option_at : {subject : Subject} (e : Entry subject) {F G : Name} {C C' : Name}
+      {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition}
+      → Switch F G → ArePlain e (core.option-Option-type no_layout) C C' [ [], [ F ] ] [ [], [ G ] ] id arguments d
+      → Switch C C'
+  option_at e one is = struct_at e (core.option-Option-type no_layout) [ [], [ one ] ] is λ _ _. tt
+
+  pub wrapping_at : {subject : Subject} (e : Entry subject) {F G : Name} {C C' : Name}
+      {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition}
+      → Switch F G → ArePlain e (core.num-wrappers-Wrapping-type no_layout) C C' [ [ F ] ] [ [ G ] ] id arguments d
+      → Switch C C'
+  wrapping_at e one is = struct_at e (core.num-wrappers-Wrapping-type no_layout) [ [ one ] ] is λ _ _. tt
+
+  pub saturating_at : {subject : Subject} (e : Entry subject) {F G : Name} {C C' : Name}
+      {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition}
+      → Switch F G → ArePlain e (core.num-wrappers-Saturating-type no_layout) C C' [ [ F ] ] [ [ G ] ] id arguments d
+      → Switch C C'
+  saturating_at e one is = struct_at e (core.num-wrappers-Saturating-type no_layout) [ [ one ] ] is λ _ _. tt
+
+  pub reverse_at : {subject : Subject} (e : Entry subject) {F G : Name} {C C' : Name}
+      {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition}
+      → Switch F G → ArePlain e (core.cmp-Reverse-type no_layout) C C' [ [ F ] ] [ [ G ] ] id arguments d
+      → Switch C C'
+  reverse_at e one is = struct_at e (core.cmp-Reverse-type no_layout) [ [ one ] ] is λ _ _. tt
+
+  pub manually_drop_at : {subject : Subject} (e : Entry subject) {F G : Name} {C C' : Name}
+      {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition}
+      → Switch F G
+      → ArePlain e (core.mem-manually_drop-ManuallyDrop-type no_layout) C C' [ [ F ] ] [ [ G ] ] id arguments d
+      → Switch C C'
+  manually_drop_at e one is = struct_at e (core.mem-manually_drop-ManuallyDrop-type no_layout) [ [ one ] ] is λ _ _. tt
+
+  pub phantom_data_at : {subject : Subject} (e : Entry subject) {C C' : Name}
+      {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition}
+      → ArePlain e (core.marker-PhantomData-type no_layout) C C' [ [] ] [ [] ] id arguments d
+      → Switch C C'
+  phantom_data_at e is = struct_at e (core.marker-PhantomData-type no_layout) [ [] ] is λ _ _. tt
+
+  -- A tuple, with `[ a, b ]` for its fields.
+  pub tuple_at : {subject : Subject} (e : Entry subject) {Fs Gs : List Name} {C C' : Name}
+      {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition}
+      → Switches Fs Gs
+      → ArePlain e (tuple_type (tuple_id (length Fs)) (length Fs) no_layout) C C' [ Fs ] [ Gs ] id arguments d
+      → Switch C C'
+  tuple_at e {Fs} each is = struct_at e (tuple_type (tuple_id (length Fs)) (length Fs) no_layout) [ each ] is λ _ _. tt
+
+  -- ---- References
+
+  -- Zeros can't be read as this type at all.
+  abbrev pub NeverZero : Concrete → Type 0
+  NeverZero c = (v : Value) → HasLayout c → ReadsZeros c v → ⊥
+
+  never_at : {F G : Name} → concrete_of F ≡ concrete_of G → NeverZero (concrete_of F) → Switch F G
+  never_at alike never = record { alike = alike; owns = λ _ v h reads. absurd (never v h reads) }
+
+  non_null_never : NeverZero non_null_type
+  non_null_never v _ reads =
+      let target = S.declarations.target in
+      none-ne-some v (sym (on target.pointer_size target.endianness)
+        ∙ ap (λ (l : Layout). l.decode zeros) (sym (layout_is non_null_type (pointer_layout target 1) refl)) ∙ reads)
+    where
+      on : (size : PointerSize) (order : Endianness)
+          → (let n : ℕ = elim size [ bits32 ↦ 4 | bits64 ↦ 8 ] in
+            bind (read_number order n zeros) λ address.
+              only_if (leb 1 address) (Value.ptr (record { address = address; provenance = read_provenance n zeros })))
+            ≡ none
+      on bits32 little_endian = refl
+      on bits32 big_endian = refl
+      on bits64 little_endian = refl
+      on bits64 big_endian = refl
+
+  -- `&T`, `&mut T`, `NonNull<T>` and `fn(T)`. The equation is `refl`.
+  pub ref_at : {F G : Name}
+      → ◌≡◌ {A = Concrete × Concrete} (concrete_of F, concrete_of G) (non_null_type, non_null_type)
+      → Switch F G
+  ref_at is =
+      never_at ((λ i. (is i).0) ∙ sym (λ i. (is i).1)) (subst NeverZero (sym (λ i. (is i).0)) non_null_never)
+
+  -- ---- Arrays
+
+  elements_are : (T : Name) (count : ℕ) → field_names (replicate count T) ≡ element_names T count
+  unfolding replicate element_names
+  elements_are _ zero = refl
+  elements_are T (suc count) = ap (args T) (elements_are T count)
+
+  each_element : {F G : Name} (count : ℕ) → Switch F G → Switches (replicate count F) (replicate count G)
+  unfolding replicate
+  each_element zero _ = []
+  each_element (suc count) one = one ∷ each_element count one
+
+  elements_laid : (F : Name) (count : ℕ) → HasLayout (concrete_of F)
+      → (i : ℕ) (t : Concrete) → get_elem? (map concrete_of (replicate count F)) i ≡ some t → HasLayout t
+  unfolding replicate
+  elements_laid F zero _ _ t e = absurd (none-ne-some t e)
+  elements_laid F (suc _) h zero t e = subst HasLayout (some-injective (concrete_of F) t e) h
+  elements_laid F (suc count) h (suc i) t e = elements_laid F count h i t e
+
+  layouts_of : (F : Name) (count start : ℕ)
+      → layouts_in (elements (layout_for (concrete_of F)) start count)
+        ≡ map layout_for (map concrete_of (replicate count F))
+  unfolding replicate
+  layouts_of F zero _ = refl
+  layouts_of F (suc count) start =
+      let l = layout_for (concrete_of F) in
+      ap (λ rest. l ∷ rest) (layouts_of F count (start + l.size))
+
+  array_is_read : (F : Name) (count : ℕ) {v : Value}
+      → let c = array_of (concrete_of F) count in
+        HasLayout c → ReadsZeros c v → IsRead c [ map concrete_of (replicate count F) ] v
+  array_is_read F count {v} h reads =
+      let D = S.declarations in
+      let c = array_of (concrete_of F) count in
+      let ts = map concrete_of (replicate count F) in
+      shape_is_read c (array_shape (layout_for (concrete_of F)) count) [ ts ]
+        (ap (λ ls. [ ls ]) (layouts_of F count 0))
+        (λ k i us t is_k is_i. elements_laid F count (element_layout h) i t
+          (ap (λ us. get_elem? us i) (the_only ts k us is_k) ∙ is_i))
+        (ap (λ s. decode_aggregate D.target c s zeros) (array_is h).1
+          ∙ ap (λ (l : Layout). l.decode zeros) (structure_of h (array_variants (concrete_of F) count)).is
+          ∙ reads)
+    where
+      the_only : (ts : List Concrete) (k : ℕ) (us : List Concrete) → get_elem? [ ts ] k ≡ some us → ts ≡ us
+      the_only ts zero us e = some-injective ts us e
+      the_only ts (suc _) us e = absurd (none-ne-some us e)
+
+  arrays_switch : ⦃A : HasSlices⦄ (count : ℕ) {F G : Name} → Switch F G → Switch (Array F count) (Array G count)
+  arrays_switch count {F} {G} one =
+      let c = array_of (concrete_of F) count in
+      let alike = ap (λ c. array_of c count) one.alike in
+      record {
+        alike = alike;
+        owns = λ m v h reads.
+            array_unpack F count m v
+            ⨾ for_each λ z.
+              along (λ names. own (DataOf c (args names nothing)) z.0 v) (sym (elements_are F count))
+              ⨾ data_switch c [ each_element count one ] z.0 v
+                  (array_is_read F count h reads)
+              ⨾ along (λ (z' : Concrete × Name). own (DataOf z'.0 (args z'.1 nothing)) z.0 v)
+                  (λ i. (alike i, elements_are G count i))
+              ⨾ array_pack G count v z.1;
+      }
+
+  abbrev pub SlicesUsed : Subject → Type _
+  SlicesUsed subject =
+      let wanted : List Use = [ has_arrays, has_ref_slices, has_mut_slices ] in
+      map (λ one. find_use (key_of_use one) subject.uses) wanted ≡ map (λ (one : Use). some one) wanted
+
+  pub array_at : {subject : Subject} (e : Entry subject) {F G : Name} {count : ℕ}
+      → Switch F G → SlicesUsed subject → Switch (Array F count) (Array G count)
+  array_at {subject} e {count = count} one used =
+      let instance slices : HasSlices = slices_used e.basics e.budget.callees subject.uses e.uses_hold used in
+      arrays_switch count one
+
+  -- ---- Cells
+
+  -- A struct with one field holds a value that is read from zeros as that field.
+  one_is_read : {c t : Concrete} {v : Value} → IsPlain c [ [ t ] ] → HasLayout c → ReadsZeros c v
+      → HasLayout t × (w : Value) × ReadsZeros t w × (aggregate c 0 (next_value w no_values) ≡ v)
+  one_is_read {c} {t} {v} it h reads =
+      let r = plain_is_read [ [ t ] ] it h reads in
+      at r.variant r.types r.values r.is_variant r.laid r.reads r.value_is
+    where
+      Laid : List Concrete → Type 0
+      Laid ts = (t : Concrete) (i : ℕ) → get_elem? ts i ≡ some t → HasLayout t
+
+      Result : Type 0
+      Result = HasLayout t × (w : Value) × ReadsZeros t w × (aggregate c 0 (next_value w no_values) ≡ v)
+
+      only : (vs : List Value) → Laid [ t ] → ReadEach [ t ] vs → aggregate c 0 (to_values vs) ≡ v → Result
+      only [] _ wrong _ = absurd wrong
+      only [ w ] laid reads is = (laid t 0 refl, w, reads.0, is)
+      only (_ ∷ _ ∷ _) _ wrong _ = absurd wrong.1
+
+      at : (k : ℕ) (ts : List Concrete) (vs : List Value) → get_elem? [ [ t ] ] k ≡ some ts
+          → Laid ts → ReadEach ts vs → aggregate c k (to_values vs) ≡ v → Result
+      at zero ts vs e =
+          subst (λ ts. Laid ts → ReadEach ts vs → aggregate c 0 (to_values vs) ≡ v → Result)
+            (some-injective [ t ] ts e) (only vs)
+      at (suc _) ts _ e = absurd (none-ne-some ts e)
+
+  -- A name as a source type, for what only looks at its name.
+  abbrev named : Name → SourceType
+  named F = record { name = F; Value = ⊤; decode = λ _ _. tt }
+
+  abbrev unsafe_cell : Name → Name
+  unsafe_cell F = (core.cell-UnsafeCell-source S.declarations (named F)).name
+
+  abbrev cell : Name → Name
+  cell F = (core.cell-plain_cell-Cell-source S.declarations (named F)).name
+
+  abbrev maybe_uninit : Name → Name
+  maybe_uninit F = (core.mem-maybe_uninit-MaybeUninit-source S.declarations (named F)).name
+
+  abbrev content : Value → Value
+  content v = first_value (values_in v)
+
+  -- What a plain struct of this crate comes to, and what it should be: C with the fields `ts`, as C' also is.
+  abbrev pub Facts : Type 0
+  Facts = Option TypeDefinition × Repr × Option (List (List Concrete)) × Concrete × Concrete
+
+  abbrev pub facts : {subject : Subject} → Entry subject → ℕ → GenericArgs → TypeDefinition → (c' : Concrete) → Facts
+  facts {subject} e id arguments d c' =
+      let K = known_by e.basics e.budget.callees subject.uses e.uses_hold in
+      (K.types id, d.repr, variants_of (known_part K) (instance_of id arguments), instance_of id arguments, c')
+
+  abbrev pub struct_of : List Concrete → TypeDefinition → Concrete → Facts
+  struct_of ts d c = (some d, default_repr, some [ ts ], c, c)
+
+  is_struct_of : {subject : Subject} (e : Entry subject) {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition}
+      {c c' : Concrete} {ts : List Concrete} → facts e id arguments d c' ≡ struct_of ts d c → IsPlain c [ ts ]
+  is_struct_of {subject} e {ts = ts} is =
+      subst (λ c. IsPlain c [ ts ]) (λ i. (is i).3)
+        (is_plain (known_by e.basics e.budget.callees subject.uses e.uses_hold)
+          (λ i. (is i).0) (λ i. (is i).2) (λ i. (is i).1))
+
+  pub unsafe_cell_at : {subject : Subject} (e : Entry subject) {F G : Name}
+      {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition}
+      → Switch F G
+      → ◌≡◌ {A = Facts × Option Use}
+          (facts e id arguments d (concrete_of (unsafe_cell G)),
+            find_use (key_of_use core.cell-UnsafeCell-ownership) subject.uses)
+          (struct_of [ concrete_of F ] d (concrete_of (unsafe_cell F)), some core.cell-UnsafeCell-ownership)
+      → Switch (unsafe_cell F) (unsafe_cell G)
+  unsafe_cell_at {subject} e {F} {G} one is =
+      let defines =
+        use_among e.basics e.budget.callees subject.uses e.uses_hold core.cell-UnsafeCell-ownership (λ i. (is i).1) in
+      let same : concrete_of (unsafe_cell G) ≡ concrete_of (unsafe_cell F) = λ i. ((is i).0).4 in
+      record {
+        alike = sym same;
+        owns = λ m v h reads.
+            let (laid, w, reads_w, is_w) = one_is_read (is_struct_of e (λ i. (is i).0)) h reads in
+            cell_out defines F m v
+            ⨾ for_each λ z.
+              one.owns m z.0 laid (subst (ReadsZeros (concrete_of F)) (ap content (is_w ∙ sym z.1)) reads_w)
+              ⨾ choosing _ (z.0, ap (λ c. aggregate c 0 (next_value z.0 no_values)) same ∙ z.1) itself
+              ⨾ pack m v defines (concrete_of (unsafe_cell G)) (arguments_of (unsafe_cell G));
+      }
+
+  pub cell_at : {subject : Subject} (e : Entry subject) {F G : Name}
+      {id id' : ℕ} {arguments arguments' : GenericArgs} {d d' : TypeDefinition}
+      → Switch F G
+      → ◌≡◌ {A = Facts × Facts × Option Use}
+          (facts e id arguments d (concrete_of (cell G)),
+            facts e id' arguments' d' (concrete_of (unsafe_cell G)),
+            find_use (key_of_use core.cell-plain_cell-Cell-ownership) subject.uses)
+          (struct_of [ concrete_of (unsafe_cell F) ] d (concrete_of (cell F)),
+            struct_of [ concrete_of F ] d' (concrete_of (unsafe_cell F)),
+            some core.cell-plain_cell-Cell-ownership)
+      → Switch (cell F) (cell G)
+  cell_at {subject} e {F} {G} one is =
+      let defines =
+        use_among e.basics e.budget.callees subject.uses e.uses_hold core.cell-plain_cell-Cell-ownership
+          (λ i. (is i).2) in
+      record {
+        alike = λ i. sym (λ j. ((is j).0).4) i;
+        owns = λ m v h reads.
+            let (laid, u, reads_u, is_u) = one_is_read (is_struct_of e (λ i. (is i).0)) h reads in
+            let (laid', w, reads_w, is_w) = one_is_read (is_struct_of e (λ i. (is i).1)) laid reads_u in
+            let is : w ≡ content (content v) = ap content is_w ∙ ap (λ v. content (content v)) is_u in
+            cell_out defines F m v
+            ⨾ for_each λ inside.
+              one.owns inside (content (content v)) laid' (subst (ReadsZeros (concrete_of F)) is reads_w)
+              ⨾ choosing _ inside itself
+              ⨾ pack m v defines (concrete_of (cell G)) (arguments_of (cell G));
+      }
+
+  -- One without a value owns nothing, and one with a value is switched as that value.
+  pub maybe_uninit_at : {subject : Subject} (e : Entry subject) {F G : Name}
+      → Switch F G
+      → ◌≡◌ {A = Concrete × Option Use}
+          (concrete_of (maybe_uninit G), find_use (key_of_use core.mem-maybe_uninit-MaybeUninit-ownership) subject.uses)
+          (concrete_of (maybe_uninit F), some core.mem-maybe_uninit-MaybeUninit-ownership)
+      → Switch (maybe_uninit F) (maybe_uninit G)
+  maybe_uninit_at {subject} e {F} {G} one is =
+      let defines =
+        use_among e.basics e.budget.callees subject.uses e.uses_hold core.mem-maybe_uninit-MaybeUninit-ownership
+          (λ i. (is i).1) in
+      record { alike = sym same; owns = owns defines }
+    where
+      same : concrete_of (maybe_uninit G) ≡ concrete_of (maybe_uninit F)
+      same i = (is i).0
+
+      a : Name
+      a = arguments_of (maybe_uninit F)
+
+      b : Name
+      b = arguments_of (maybe_uninit G)
+
+      owns : Defines room_id room_meaning → (m : Model) (v : Value) → HasLayout (concrete_of (maybe_uninit F))
+          → ReadsZeros (concrete_of (maybe_uninit F)) v
+          → own (maybe_uninit F) m v ⊢ own (maybe_uninit G) m v
+      owns defines (number n) v _ _ = forget ⨾ empty_owned defines b n v
+      owns defines (pair m r) v _ reads =
+          value_out defines a m r v
+          ⨾ for_each λ z.
+            let laid = z.2 in
+            one.owns m z.0 laid.inner (sym (keeps_bytes laid zeros reads) ∙ (z.1).1)
+            ⨾ value_in defines b m r v
+                (z.0, subst (λ c. ReadsAs c v z.0) one.alike z.1,
+                  coe 0 1 (i. IsSlotFor (sym same i) (one.alike i)) laid)
+
+  -- ---- Slices and `str`
+
+  first_never : {c t : Concrete} {ts : List Concrete} → IsPlain c [ t ∷ ts ] → NeverZero t → NeverZero c
+  first_never {c} {t} {ts} it never v h reads =
+      let r = plain_is_read [ t ∷ ts ] it h reads in
+      at r.variant r.types r.values r.is_variant r.laid r.reads
+    where
+      Laid : List Concrete → Type 0
+      Laid us = (u : Concrete) (i : ℕ) → get_elem? us i ≡ some u → HasLayout u
+
+      only : (vs : List Value) → Laid (t ∷ ts) → ReadEach (t ∷ ts) vs → ⊥
+      only [] _ wrong = wrong
+      only (w ∷ _) laid reads = never w (laid t 0 refl) reads.0
+
+      at : (k : ℕ) (us : List Concrete) (vs : List Value) → get_elem? [ t ∷ ts ] k ≡ some us
+          → Laid us → ReadEach us vs → ⊥
+      at zero us vs e =
+          subst (λ us. Laid us → ReadEach us vs → ⊥) (some-injective (t ∷ ts) us e) (only vs)
+      at (suc _) us _ e = absurd (none-ne-some us e)
+
+  abbrev pub slice_parts : List Concrete
+  slice_parts = [ non_null_type, int_type (unsigned_word S.declarations.target) ]
+
+  -- `&[T]`, `&mut [T]` and `extern "C" fn(T)`, which have a pointer first, and then `&str`.
+  pub slice_at : {subject : Subject} (e : Entry subject) {F G : Name} {t : Concrete}
+      {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition}
+      → facts e id arguments d (concrete_of G) ≡ struct_of [ non_null_type, t ] d (concrete_of F)
+      → Switch F G
+  slice_at e is = never_at (λ i. sym (λ j. (is j).4) i) (first_never (is_struct_of e is) non_null_never)
+
+  pub str_at : {subject : Subject} (e : Entry subject) {F G : Name} {c : Concrete}
+      {id id' : ℕ} {arguments arguments' : GenericArgs} {d d' : TypeDefinition}
+      → ◌≡◌ {A = Facts × Facts}
+          (facts e id arguments d (concrete_of G), facts e id' arguments' d' c)
+          (struct_of [ c ] d (concrete_of F), struct_of slice_parts d' c)
+      → Switch F G
+  str_at e is =
+      never_at (λ i. sym (λ j. ((is j).0).4) i)
+        (first_never (is_struct_of e (λ i. (is i).0))
+          (first_never (is_struct_of e (λ i. (is i).1)) non_null_never))
+
+  -- ---- Calling `zeros_are_valid`
+
+  abbrev Seen : ZeroField → Ends → Type _
+  Seen f π = f.type.decode π f.model ≡ f.zero
+
+  -- F and G are one field at two lifetimes, so the promise about F gives the one about G.
+  promise_at : (f g : ZeroField) → Switch f.type.name g.type.name → f.model ≡ g.model
+      → ((π : Ends) → Seen f π → Seen g π)
+      → mean (promise f) ⊢ mean (promise g)
+  promise_at f g it same sees =
+      mono (for_each λ one. give λ π. sees π (one π))
+        (for_all λ z.
+          let laid = subst HasLayout (sym it.alike) z.1 in
+          picking _ (z.0, laid)
+          ⨾ each_copy z.0 (for_each λ v.
+            choosing _ (v.0, ap (λ (c : Concrete). (layout_for c).decode zeros) (sym it.alike) ∙ v.1)
+              (it.owns f.model v.0 laid v.1 ⨾ along (λ m. own g.type.name m v.0) same)))
+
+  -- As `next_promise`, where the call promises `f`, which is the field `g` at another lifetime. The equation is `refl`.
+  pub next_as : {during : Lifetime} {Known : Ends → Type 𝓁} {Ensured : Model → Ends → Type 𝓁}
+      {Learned : (new result : Model) → Ends → Type 𝓁} (f : ZeroField) (fs : List ZeroField) (n : ℕ) {g : ZeroField}
+      → Switch f.type.name g.type.name
+      → ◌≡◌ {A = Option ZeroField × Model × (Ends → Type _)}
+          (get_elem? fs n, f.model, Seen f) (some g, g.model, Seen g)
+      → ((new result : Model) (π : Ends) → Learned new result π)
+      → CallExchange during Known (first_promises n fs) ftrue Ensured (λ _ _. promise f) Learned
+          (λ _. first_promises (suc n) fs)
+  next_as f fs n {g} it is learned =
+      next_from fs n {called = f} (λ i. (is i).0)
+        (promise_at f g it (λ i. (is i).1) λ π same. coe 0 1 (i. (is i).2 π) same) learned
+
+  -- The same, where `called` is the struct's own list with `_` for each lifetime.
+  pub next_at : {during : Lifetime} {Known : Ends → Type 𝓁} {Ensured : Model → Ends → Type 𝓁}
+      {Learned : (new result : Model) → Ends → Type 𝓁} (called fs : List ZeroField) (n : ℕ) {f g : ZeroField}
+      → Switch f.type.name g.type.name
+      → ◌≡◌ {A = Option ZeroField × Option ZeroField × Model × (Ends → Type _)}
+          (get_elem? called n, get_elem? fs n, f.model, Seen f) (some f, some g, g.model, Seen g)
+      → ((new result : Model) (π : Ends) → Learned new result π)
+      → CallExchange during Known (first_promises n fs) ftrue Ensured (λ _ _. promise f) Learned
+          (λ _. first_promises (suc n) fs)
+  next_at _ fs n {f} it is learned = next_as f fs n it (λ i. ((is i).1, (is i).2, (is i).3)) learned

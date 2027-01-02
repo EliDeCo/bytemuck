@@ -5,6 +5,7 @@
 from RattleGenerated.Prelude use ThisTarget, ⊤
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
 from Rattle.bytemuck.contracts {𝓁} use
+    zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-contract,
     zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-contract,
     zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-contract,
     zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-contract,
@@ -20,7 +21,27 @@ from Rattle.bytemuck.contracts {𝓁} use
     zeroable-impl-ZeroBytes-for-Saturating-T-zeros_are_valid-contract,
     zeroable-impl-ZeroBytes-for-Reverse-T-zeros_are_valid-contract,
     zeroable-Zeroable-zeroed-contract, zeroable-impl-ZeroBytes-for-T-N-zeros_are_valid-contract
+use Rattle.bytemuck.crate.given {𝓁} as given
 from Rattle.bytemuck.crate.given {𝓁} use
+    zeroable_in_option-impl-ZeroIsNone-for-NonNull-T-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-a-T-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-a-T-2-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-2-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-a-str-zero_is_none-given,
+    zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-given,
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroU8-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroU16-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroU32-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroU64-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroU128-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroUsize-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroI8-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroI16-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroI32-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroI64-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroI128-zero_is_none-given,
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroIsize-zero_is_none-given,
     zeroable-impl-ZeroBytes-for-A-B-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-A-B-C-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-A-B-C-D-zeros_are_valid-given,
@@ -81,7 +102,7 @@ from Rattle.bytemuck.crate.given {𝓁} use
     zeroable-impl-ZeroBytes-for-bool-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-char-zeros_are_valid-given,
     zeroable-impl-ZeroBytes-for-zeros_are_valid-given
-from Rattle.bytemuck.specs use zeros_mean
+from Rattle.bytemuck.specs use zero_is_none, zeros_mean
 from Rattle.bytemuck.specs.Lemmas {𝓁} use ZeroField, field, first_promises
 from RattleChecker.Starred {𝓁} use RestAfterCall
 from RattleLanguage.Types use Declarations
@@ -817,3 +838,318 @@ abbrev pub zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are
     ⦃D : Declarations⦄ → RestAfterCall zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-contract
 zeroable-impl-ZeroBytes-for-A-B-C-D-E-F-G-H-zeros_are_valid-zeros_are_valid-8*-rest g _ _ =
     first_promises 8 (fields_8 g)
+
+-- ---- `Option<T>`
+
+abbrev pub zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid :
+    (g : _) → zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-given g
+zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid _ = record {
+  zero_is_none*-ensures = λ _. ⊤;
+  returns*-requires = λ _. ⊤;
+}
+
+abbrev pub zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-zero_is_none*-rest :
+    ⦃D : Declarations⦄ → RestAfterCall zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-contract
+zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-zero_is_none*-rest g _ _ = zero_is_none g.T.name
+
+-- ---- The `NonZero` types
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroU8-zero_is_none :
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroU8-zero_is_none-given
+zeroable_in_option-impl-ZeroIsNone-for-NonZeroU8-zero_is_none = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroU16-zero_is_none :
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroU16-zero_is_none-given
+zeroable_in_option-impl-ZeroIsNone-for-NonZeroU16-zero_is_none = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroU32-zero_is_none :
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroU32-zero_is_none-given
+zeroable_in_option-impl-ZeroIsNone-for-NonZeroU32-zero_is_none = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroU64-zero_is_none :
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroU64-zero_is_none-given
+zeroable_in_option-impl-ZeroIsNone-for-NonZeroU64-zero_is_none = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroU128-zero_is_none :
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroU128-zero_is_none-given
+zeroable_in_option-impl-ZeroIsNone-for-NonZeroU128-zero_is_none = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroUsize-zero_is_none :
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroUsize-zero_is_none-given
+zeroable_in_option-impl-ZeroIsNone-for-NonZeroUsize-zero_is_none = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroI8-zero_is_none :
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroI8-zero_is_none-given
+zeroable_in_option-impl-ZeroIsNone-for-NonZeroI8-zero_is_none = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroI16-zero_is_none :
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroI16-zero_is_none-given
+zeroable_in_option-impl-ZeroIsNone-for-NonZeroI16-zero_is_none = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroI32-zero_is_none :
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroI32-zero_is_none-given
+zeroable_in_option-impl-ZeroIsNone-for-NonZeroI32-zero_is_none = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroI64-zero_is_none :
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroI64-zero_is_none-given
+zeroable_in_option-impl-ZeroIsNone-for-NonZeroI64-zero_is_none = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroI128-zero_is_none :
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroI128-zero_is_none-given
+zeroable_in_option-impl-ZeroIsNone-for-NonZeroI128-zero_is_none = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroIsize-zero_is_none :
+    zeroable_in_option-impl-ZeroIsNone-for-NonZeroIsize-zero_is_none-given
+zeroable_in_option-impl-ZeroIsNone-for-NonZeroIsize-zero_is_none = record { returns*-requires = λ _. ⊤; }
+
+-- ---- `NonNull<T>`, references, slices and `&str`
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-NonNull-T-zero_is_none :
+    (g : _) → zeroable_in_option-impl-ZeroIsNone-for-NonNull-T-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-NonNull-T-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-a-T-zero_is_none :
+    (g : _) → zeroable_in_option-impl-ZeroIsNone-for-a-T-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-a-T-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-zero_is_none :
+    (g : _) → zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-a-T-2-zero_is_none :
+    (g : _) → zeroable_in_option-impl-ZeroIsNone-for-a-T-2-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-a-T-2-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-2-zero_is_none :
+    (g : _) → zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-2-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-2-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-a-str-zero_is_none :
+    zeroable_in_option-impl-ZeroIsNone-for-a-str-zero_is_none-given
+zeroable_in_option-impl-ZeroIsNone-for-a-str-zero_is_none = record { returns*-requires = λ _. ⊤; }
+
+-- ---- Function pointers: `fn`, `unsafe fn`, `extern "C" fn` and `unsafe extern "C" fn`, for each number of arguments
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-A-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-A-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }
+
+abbrev pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none :
+    (g : _) → given.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-given g
+zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none _ = record { returns*-requires = λ _. ⊤; }

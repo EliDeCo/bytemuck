@@ -55,10 +55,17 @@ Look up each field's zero, model and call in the [field table](#field-table). In
 |---|---|
 | `impl Zeroable for S` | `bytemuck.always` |
 | `impl<T: Zeroable> Zeroable for S<T>` | `bytemuck.always_if T-Zeroable.always_returns` |
+| `impl<T: ZeroableInOption> Zeroable for S<T>` | `bytemuck.always_if T-ZeroableInOption.always_returns` |
 | `impl<A: Zeroable, B: Zeroable> Zeroable for S<A, B>` | `bytemuck.always_and A-Zeroable.always_returns (bytemuck.always_if B-Zeroable.always_returns)` |
 
 For three, it's `always_and A… (bytemuck.always_and B… (bytemuck.always_if C…))`, and so on. Skip any `const N: usize`, and
-any parameter without the `Zeroable` bound.
+any parameter with neither bound.
+
+**Lifetimes**
+
+They don't change `always_returns`. In the proof files, `'a` is `g.lifetime-a`, and lifetimes come before the type
+parameters: for `Player<'a, T>`, write `MY_CRATE.Player-source S.declarations g.lifetime-a g.T`. A struct with a lifetime
+but no type parameters follows the "if no type parameters" edits.
 
 ## 3. Get your names
 
@@ -81,13 +88,15 @@ Then go through the `EDIT` lines.
 ## 4. `proofs/Invariants.antt`
 
 ```text
-from RattleGenerated.Prelude use ThisTarget, ⊤
+from RattleGenerated.Prelude use None, ThisTarget, ⊤
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
 from Rattle.bytemuck.specs.Lemmas {𝓁} use
     ZeroField, a_bool, a_cell, a_char, a_f32, a_f64, a_i128, a_i16, a_i32, a_i64, a_i8, a_isize, a_manually_drop,
     a_maybe_uninit, a_phantom_data, a_phantom_pinned, a_pointer, a_reverse, a_saturating, a_simd, a_struct, a_tuple,
-    a_u128, a_u16, a_u32, a_u64, a_u8, a_unit, a_usize, a_wrapping, an_array, an_atomic, an_unsafe_cell, field,
-    first_promises
+    a_u128, a_u16, a_u32, a_u64, a_u8, a_unit, a_usize, a_wrapping, an_array, an_atomic, an_option, an_unsafe_cell,
+    extern_fn_to, field, first_promises, fn_to, mut_slice_of, mut_to, non_null_to, non_zero_i128, non_zero_i16,
+    non_zero_i32, non_zero_i64, non_zero_i8, non_zero_isize, non_zero_u128, non_zero_u16, non_zero_u32, non_zero_u64,
+    non_zero_u8, non_zero_usize, ref_slice_of, ref_str, ref_to
 use Rattle.MY_CRATE.contracts {𝓁} as MY_CRATE
 use Rattle.MY_CRATE.crate.given {𝓁} as given
 from RattleChecker.Starred {𝓁} use RestAfterCall
@@ -127,12 +136,16 @@ use Rattle.MY_CRATE.contracts {𝓁} as MY_CRATE
 use Rattle.MY_CRATE.crate.invariants {𝓁} as invariants
 use Rattle.MY_CRATE.crate.needs {𝓁} as needs
 from Rattle.bytemuck.specs.Lemmas {𝓁} use making_promise, next_promise, struct_returns
+from Rattle.bytemuck.specs.Lifetimes {𝓁} use
+    [], array_at, cell_at, manually_drop_at, maybe_uninit_at, next_as, next_at, option_at, phantom_data_at, ref_at,
+    reverse_at, saturating_at, slice_at, stays, str_at, struct_at, tuple_at, unsafe_cell_at, wrapping_at, ◌∷◌
 from RattleAssertions.Assertion {𝓁} use Resources
 from RattleGenerated.Logic.Types.Forms {𝓁} use no_layout
 from RattleOwnership.Builtin {𝓁} use HasBuiltins
 from RattleOwnership.Setting {𝓁} use Setting, the_declarations
 from RattleSpecs.Proofs.SepScript {𝓁} use entailed
 from RattleTyping.Entry {𝓁} use Entry
+from std.List use [], ◌∷◌
 from std.Path use refl
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
@@ -172,6 +185,9 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
 | 2nd | `zeros_are_valid-2*` | `first_promises 2` | `next_promise (…) 1` | `same.1.0 i` |
 | 3rd | `zeros_are_valid-3*` | `first_promises 3` | `next_promise (…) 2` | `same.1.1.0 i` |
 
+If a field has a lifetime in its type, see [Fields with a lifetime](#fields-with-a-lifetime) for what replaces its
+`next_promise` line.
+
 With only one field, delete the `Field 2` parts and the `zeros_are_valid-2*-ensures` line. With none, delete the `Field 1`
 parts and the `zeros_are_valid*-ensures` line too, use `[]` for the list (and in `model`), and `record {}` for the zero and
 the last `record`.
@@ -180,6 +196,54 @@ Run `maraca build` again. When it passes, you're done: `Player::<u64>::zeroed()`
 
 **More structs in the same crate:** keep one copy of the lines above `======== MY_STRUCT ========` in each file, and paste
 the part from there on once for each struct.
+
+## Fields with a lifetime
+
+This is for a field such as `Option<&'a T>` or `[Option<&'a T>; 4]`. In `Lib.antt`, use these lines in place of its
+`next_promise` line:
+
+```text
+      next_at (invariants.MY_STRUCT-fields (record e.generics { lifetime-a = _ }))  -- EDIT: each lifetime in this field
+        (invariants.MY_STRUCT-fields e.generics) 0                                  -- EDIT: the field's number, as above
+        (array_at e (option_at e (ref_at refl) refl) refl)                          -- EDIT: the rule for the field's type
+        refl λ _ _ _. (tt, tt)
+```
+
+For two lifetimes, write `{ lifetime-a = _; lifetime-b = _ }`. Build the rule from this table, from the outside in, where
+`F-rule` is the rule for `F`. The one above is for `[Option<&'a T>; 4]`.
+
+| Type | Rule |
+|---|---|
+| Anything without a lifetime, such as `u64` or `T` | `stays` |
+| `&'a T`, `&'a mut T`, `fn(&'a T)` | `(ref_at refl)` |
+| `&'a [T]`, `&'a mut [T]`, `extern "C" fn(&'a T)` | `(slice_at e refl)` |
+| `&'a str` | `(str_at e refl)` |
+| `Option<F>` | `(option_at e F-rule refl)` |
+| `[F; N]` | `(array_at e F-rule refl)` |
+| `(F, G)`, and so on up to 8 | `(tuple_at e [ F-rule, G-rule ] refl)` |
+| `Wrapping<F>` | `(wrapping_at e F-rule refl)` |
+| `Saturating<F>` | `(saturating_at e F-rule refl)` |
+| `Reverse<F>` | `(reverse_at e F-rule refl)` |
+| `ManuallyDrop<F>` | `(manually_drop_at e F-rule refl)` |
+| `UnsafeCell<F>` | `(unsafe_cell_at e F-rule refl)` |
+| `Cell<F>` | `(cell_at e F-rule refl)` |
+| `MaybeUninit<F>` | `(maybe_uninit_at e F-rule refl)` |
+| `PhantomData<F>` | `(phantom_data_at e refl)` |
+| `Inner<'a, T>` (your own) | `(struct_at e (MY_CRATE.Inner-type no_layout) [ [ F-rule, G-rule ] ] refl λ _ _. tt)`, with a rule for each of its fields |
+
+- A lifetime behind a raw pointer or a `NonNull` doesn't count. `Option<NonNull<&'a T>>` keeps `next_promise`, and its rule
+  is `stays`.
+- For a `Cell`, also add `core::mem::size_of::<UnsafeCell<()>>();` to `zeros_are_valid`, under the line with
+  `size_of::<Self>()`, and import `core::cell::UnsafeCell`.
+- `'static` is `[]` in a list entry, as in `an_option (ref_to [] a_u64.type)`. Keep `next_promise` for it, unless your struct
+  has a lifetime of its own. Then use `next_as` with the field's list entry, where every lifetime is `_` and `g` is
+  `e.generics`, and import what the entry uses from `Rattle.bytemuck.specs.Lemmas`:
+
+  ```text
+      next_as (an_option (ref_to _ a_u64.type)) (invariants.MY_STRUCT-fields e.generics) 0
+        (option_at e (ref_at refl) refl)
+        refl λ _ _ _. (tt, tt)
+  ```
 
 ## Field table
 
@@ -213,6 +277,16 @@ it has spaces.
 | `Simd<F, N>` (your `const N`) | `Simd::<F, N>::zeros_are_valid()` | `bytemuck.replicate N F-zero` | `bytemuck.listed (bytemuck.replicate N F-model)` | `a_simd F-entry g.N` |
 | `*const T` (any `T`) | `<*const T>::zeros_are_valid()` | `bytemuck.null` | `bytemuck.pointer_model bytemuck.null` | `a_pointer` |
 | `*mut T` (any `T`) | `<*mut T>::zeros_are_valid()` | `bytemuck.null` | `bytemuck.pointer_model bytemuck.null` | `a_pointer` |
+| `Option<NonZeroU64>`, and every other `NonZero` integer | `Option::<NonZeroU64>::zeros_are_valid()` | `None` | `bytemuck.variant 0 []` | `an_option non_zero_u64` |
+| `Option<T>` (your `T: ZeroableInOption`) | `Option::<T>::zeros_are_valid()` | `None` | `bytemuck.variant 0 []` | `an_option g.T` |
+| `Option<NonNull<T>>` | `Option::<NonNull<T>>::zeros_are_valid()` | `None` | `bytemuck.variant 0 []` | `an_option (non_null_to g.T)` |
+| `Option<&'a T>` | `Option::<&'a T>::zeros_are_valid()` | `None` | `bytemuck.variant 0 []` | `an_option (ref_to g.lifetime-a g.T)` |
+| `Option<&'a mut T>` | `Option::<&'a mut T>::zeros_are_valid()` | `None` | `bytemuck.variant 0 []` | `an_option (mut_to g.lifetime-a g.T)` |
+| `Option<&'a [T]>` | `Option::<&'a [T]>::zeros_are_valid()` | `None` | `bytemuck.variant 0 []` | `an_option (ref_slice_of g.lifetime-a g.T)` |
+| `Option<&'a mut [T]>` | `Option::<&'a mut [T]>::zeros_are_valid()` | `None` | `bytemuck.variant 0 []` | `an_option (mut_slice_of g.lifetime-a g.T)` |
+| `Option<&'a str>` | `Option::<&'a str>::zeros_are_valid()` | `None` | `bytemuck.variant 0 []` | `an_option (ref_str g.lifetime-a)` |
+| `Option<fn(T, u8) -> u32>` | `Option::<fn(T, u8) -> u32>::zeros_are_valid()` | `None` | `bytemuck.variant 0 []` | `an_option (fn_to [ g.T, a_u8.type ] a_u32.type)` |
+| `Option<extern "C" fn(T, u8) -> u32>` | `Option::<extern "C" fn(T, u8) -> u32>::zeros_are_valid()` | `None` | `bytemuck.variant 0 []` | `an_option (extern_fn_to [ g.T, a_u8.type ] a_u32.type)` |
 | `PhantomData<T>` (your type parameter) | `PhantomData::<T>::zeros_are_valid()` | `record {}` | `bytemuck.variant 0 []` | `a_phantom_data g.T` |
 | `PhantomData<F>` | `PhantomData::<F>::zeros_are_valid()` | `record {}` | `bytemuck.variant 0 []` | `a_phantom_data F-entry.type` |
 | `PhantomData<Tag>` (`Tag` is your own) | `PhantomData::<Tag>::zeros_are_valid()` | `record {}` | `bytemuck.variant 0 []` | `a_phantom_data (MY_CRATE.Tag-source D)` |
@@ -222,10 +296,21 @@ it has spaces.
 | `Player<F>` (your own) | `Player::<F>::zeros_are_valid()` | `record { id = 0; score = F-zero }` | `bytemuck.variant 0 [ bytemuck.number 0, F-model ]` | `a_struct (MY_CRATE.Player-source D F-entry.type) [ a_u64, F-entry ] (record { id = 0; score = F-zero })` |
 | `Pos` (your own, no parameters) | `Pos::zeros_are_valid()` | `record { x = 0; y = 0 }` | `bytemuck.variant 0 [ bytemuck.number 0, bytemuck.number 0 ]` | `a_struct (MY_CRATE.Pos-source D) [ a_u64, a_u64 ] (record { x = 0; y = 0 })` |
 
-- For another number, change `u64` or `i64` to its name in the call and the list entry: `u8::zeros_are_valid()` and `a_u8`, or
-  `AtomicU8::zeros_are_valid()` and `an_atomic a_u8`.
+- For another number, change `u64` or `i64` to its name in the call and the list entry: `u8::zeros_are_valid()` and `a_u8`,
+  `AtomicU8::zeros_are_valid()` and `an_atomic a_u8`, or `Option::<NonZeroU8>::zeros_are_valid()` and
+  `an_option non_zero_u8`.
 - In a list entry, write `g.T-ZeroBytes.zero` where the Rust file says `T-ZeroBytes.zero`.
+- A field with a lifetime also needs [other lines](#fields-with-a-lifetime) in `Lib.antt`.
+- For a `PhantomData` or `MaybeUninit` of a plain reference, use what the reference has inside `an_option`:
+  `a_phantom_data (ref_to g.lifetime-a g.T)`.
+- To make a struct that points to itself, use `Option<NonNull<Self>>`. `Option<&'a Self>` doesn't work.
+- For a function pointer, list the argument types and then the result, which is `a_unit.type` if there is none:
+  `fn_to [] a_unit.type` for `fn()`. An `unsafe` one has the same list entry. It can have up to 13 arguments, and a
+  reference in it needs a named lifetime: `fn(&'a T)` works, but `fn(&T)` doesn't.
+- For `NonNull<F>` or `&'a F`, where `F` isn't your type parameter, write `F-entry.type` in place of `g.T`. For your own
+  struct, write `(MY_CRATE.Player-source D g.T)`.
 - In a `Simd`, `F` can be any number except `isize`, `u128` and `i128`, which Rattle doesn't allow as lanes. For `Simd<F, N>`,
   your struct and both impls also need `where LaneCount<N>: SupportedLaneCount`.
 - Your own struct has to be `Zeroable` itself first. Its zero and model are the ones you gave it, and `a_struct` takes its
   `-source`, its list, and its zero. If it's in a module, write `MY_CRATE.shapes-Player-source`.
+  If it has a lifetime, that comes first: `MY_CRATE.Player-source D g.lifetime-a g.T`.

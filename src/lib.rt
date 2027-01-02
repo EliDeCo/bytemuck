@@ -111,9 +111,9 @@ macro_rules! transmute {
 // pub mod allocation;
 // pub use allocation::*;
 
-// Note: temporary. Everything below except `zeroable` is commented out, so that
-// only the errors from `zeroable.rt` show up. Remove one leading `// ` from each
-// line to bring it back.
+// Note: temporary. Everything below except `zeroable` and `zeroable_in_option` is
+// commented out, so that only the errors from those two show up. Remove one
+// leading `// ` from each line to bring it back.
 
 // mod anybitpattern;
 // pub use anybitpattern::*;
@@ -125,8 +125,8 @@ macro_rules! transmute {
 
 mod zeroable;
 pub use zeroable::*;
-// mod zeroable_in_option;
-// pub use zeroable_in_option::*;
+mod zeroable_in_option;
+pub use zeroable_in_option::*;
 
 // mod pod;
 // pub use pod::*;

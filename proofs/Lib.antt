@@ -4,16 +4,19 @@
 -- Proofs for this seed.
 from RattleGenerated.Prelude use ThisTarget
 mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌
+from Prim.Native.Nat use min, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌≤◌
 use Rattle.bytemuck.crate.invariants {𝓁} as invariants
 use Rattle.bytemuck.crate.needs {𝓁} as needs
 use Rattle.core.contracts {𝓁} as core
-from Rattle.bytemuck.specs use copies, null, pointer_model, zeros_mean
+from Rattle.bytemuck.specs use LeavesZero, copies, null, pointer_model, variant, zero_is_none, zeros_mean
 from Rattle.bytemuck.specs.Lemmas {𝓁} use
-    ReadsZeros, a_tuple, each_copy, field, free, making_promise, next_promise, struct_reads_each, struct_returns
+    ReadsZeros, a_tuple, each_copy, field, free, making_promise, next_promise, non_zero_i128, non_zero_i16,
+    non_zero_i32, non_zero_i64, non_zero_i8, non_zero_isize, non_zero_u128, non_zero_u16, non_zero_u32,
+    non_zero_u64, non_zero_u8, non_zero_usize, struct_reads_each, struct_returns
+from Rattle.bytemuck.specs.Lifetimes {𝓁} use IsPlain, is_plain
 from Rattle.core.specs.Lemmas.Numbers.Simd use map-replicate
 from Rattle.core.specs.Lemmas.Objects.Tails.Structs use IsStruct, is_struct
-from Rattle.core.specs.Lemmas.Unsafe.Slices {𝓁} use slices_used
+from Rattle.core.specs.Lemmas.Unsafe.Slices {𝓁} use from_fields, slices_used
 from Rattle.core.specs.Unsafe.Zeroed {𝓁} use zeros, zeros_as
 from Rattle.core.specs.Threads.PlainAtomic {𝓁} use IsAScalar
 from RattleAssertions.Assertion {𝓁} use Resources, emp, ◌∗◌, ◌⊢◌
@@ -25,19 +28,28 @@ from RattleGenerated.Logic.Types.Forms {𝓁} use no_layout
 from RattleIeee.Bits use of_bits
 from RattleIeee.Float use Format
 from RattleIntegers.Integer use pos
-from RattleLanguage.Bytes use read_number, read_provenance
-from RattleLanguage.Layout use Layout, if_small, is_vector, layout_of, layout_within
-from RattleLanguage.Layout.Scalars use bool_layout, float_layout, int_layout, pointer_layout, unit_layout
-from RattleLanguage.Layout.Shapes use Shape, aggregate_layout, array_shape, decode_fields, elements
-from RattleLanguage.Options use bind, is_some, only_if
+from RattleLanguage.Bytes use Range, end_of, in_range, range, read_digits, read_number, read_provenance
+from RattleLanguage.Layout use Layout, extent_of, if_small, is_vector, layout_of, layout_within
+from RattleLanguage.Layout.Rules use
+    Case, Plan, best_niche, best_plan, case_of, cases_align, cases_from, has_no_values, largest, last_best,
+    present, round_up, smallest, tag_size, takes_no_room, takes_the_end, with_no_tag, with_tag_in_front,
+    with_tag_in_niche
+from RattleLanguage.Layout.Scalars use
+    Niche, bool_layout, float_layout, int_layout, moved_niche, niche, no_niche, pointer_layout, restricted,
+    unit_layout
+from RattleLanguage.Layout.Shapes use
+    Shape, aggregate_layout, array_shape, decode_aggregate, decode_fields, elements, index_of_tag, read_variant
+from RattleLanguage.Options use all, bind, is_some, only_if, without
 from RattleLanguage.Proofs.Options use bind_found, only_if_found
 from RattleLanguage.Syntax use IntTy, Repr, Ty, TypeDefinition, default_repr
 from RattleLanguage.Target use
-    Endianness, PointerSize, big_endian, bits32, bits64, little_endian, signed_word, unsigned_word
-from RattleLanguage.Types use Concrete, GenericArgs, array_of, instance_of, maybe_uninit_of, scalar, simd_of
-from RattleLanguage.Value use Value, aggregate, bits_type, from_bits, next_value, no_values, to_values
+    Endianness, PointerSize, Target, big_endian, bits32, bits64, little_endian, signed_word, unsigned_word
+from RattleLanguage.Types use
+    Concrete, GenericArgs, array_of, instance_of, maybe_uninit_of, scalar, simd_of, variants_of
+from RattleLanguage.Value use Value, aggregate, bits_type, from_bits, next_value, no_values, to_values, width
 from RattleOwnership.Builtin {𝓁} use HasBuiltins, IsChar, Scalar
 from RattleOwnership.Ends use Ends
+from RattleOwnership.Formula.Binders use ftruth
 from RattleOwnership.Formula {𝓁} use Formula, ftrue
 from RattleOwnership.Lifetime use Lifetime
 from RattleOwnership.Meaning {𝓁} use mean, own
@@ -50,15 +62,21 @@ from RattleOwnership.Slice {𝓁} use Array
 from RattleOwnership.Source {𝓁} use
     SourceType, bool_source, char_source, float_source, pointer_source, signed_source, unit_source,
     unsigned_source
-from RattleOwnership.Values use HasLayout, bool_type, int_type, layout_for, plain, unit_type
+from RattleOwnership.Values use
+    HasLayout, bool_type, hides_niche, int_type, layout_for, non_null_type, plain, shape_for, unit_type
+from RattleSep.Places.Aggregates use arranged
 from RattleSep.Places.Arrays {𝓁} use array_size, array_within, element_layout
 from RattleSep.Places.Laws {𝓁} use maybe_uninit_is
+from RattleSep.Places.Layouts use gives_within, if_instance
 from RattleSep.Places.Offsets {𝓁} use array_is
+from RattleSep.Places.Plans use IfAny, either_way, if_bound, if_found, one_case
+from RattleSep.Places.Restricted {𝓁} use IsRestricted, ValidRange, only_valid, own_shape, restricted_shape
 from RattleSep.Places.Typing use
-    defined_variants, field_has_layout, has_layout_if, if_unrestricted, is_layout_for, layout_found,
-    layout_is, the_variant
+    defined_variants, field_has_layout, has_layout_if, if_unrestricted, is_layout_for, layout_found, layout_is,
+    structure_of, the_variant
 from RattleSep.Places.Variants use deeper
 from RattleSep.Statements.Effects {𝓁} use zero_is_read
+from RattleSep.Statements.Known use Known, known_part, known_variants
 from RattleSpecs.Contract {𝓁} use the_logic
 from RattleSpecs.Proofs.SepAssertion {𝓁} use
     add_emp, alone, along, assoc', comm, first, forget, itself, mono, second, ◌⨾◌
@@ -79,11 +97,13 @@ from RattleTyping.Givens {𝓁} use use_among
 from RattleTyping.Givens use find_use, key_of_use
 from RattleTyping.Proofs.Lanes {𝓁} use same_values
 from native.Bool use eqb, leb, ltb
-from native.List use length, length-replicate, replicate
-from std.Bool use false, true
+from native.List use get_elem?, length, length-replicate, replicate
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
 from std.List use List, [], map, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
 from std.Option use Option, none, some, some-injective
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from native.Nat use mod_self, zero-mod
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
@@ -273,6 +293,351 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
               ap length lanes ∙ length-replicate count v,
               ap (λ vs. listed (map scalar_model vs)) lanes ∙ ap listed (map-replicate scalar_model count v),
               refl))))
+
+  -- ---- `Option<T>`
+
+  -- Zeros are read as the number 0, whatever its size.
+  zeros_are_0 : (size : ℕ) → read_digits size zeros ≡ some 0
+  zeros_are_0 zero = refl
+  zeros_are_0 (suc size) = λ i. bind (zeros_are_0 size i) λ high. some (0 + 256 * high)
+
+  any_size : (order : Endianness) (size : ℕ) → read_number order size zeros ≡ some 0
+  any_size little_endian = zeros_are_0
+  any_size big_endian = zeros_are_0
+
+  -- A struct around a T leaves 0 free if T does.
+  best_leaves : (size offset : ℕ) (gap : Niche) → LeavesZero gap
+      → LeavesZero (best_niche size [ moved_niche offset gap ])
+  best_leaves size offset gap =
+      let moved = range (offset + gap.bytes.start) gap.bytes.size in
+      let best = λ (numbers : Range). (best_niche size [ niche moved numbers ]).numbers in
+      elim [
+        | inl only ↦ inl (
+            ap best only ∙ either_way (λ (g : Niche). g.numbers ≡ range 0 1) _ _ _ (λ _. refl) λ _. refl)
+        | inr empty ↦ inr (ap (λ n. (best (range gap.numbers.start n)).size) empty)
+      ]
+
+  -- With this plan for the variants `None` and `Some(l)`, a tag of 0 stands for `None`.
+  abbrev variants_with : Layout → List Case
+  variants_with l = cases_from default_repr 0 [ [], [ extent_of l ] ]
+
+  abbrev NoneIsTag0 : Layout → Plan → Type 0
+  NoneIsTag0 l plan = index_of_tag 0 0 (map plan.tag_of (variants_with l)) plan.untagged ≡ some 0
+
+  by_tag : (l : Layout) (plan : Plan) → plan.tag_of (case_of default_repr 0 []) ≡ some 0 → NoneIsTag0 l plan
+  by_tag l plan e =
+      λ i. index_of_tag 0 0 [ e i, plan.tag_of (case_of default_repr 1 [ extent_of l ]) ] plan.untagged
+
+  if_it_fits : (l : Layout) (fits : Bool) (plan : Plan)
+      → (fits ≡ true → plan.tag_of (case_of default_repr 0 []) ≡ some 0)
+      → IfAny (NoneIsTag0 l) (only_if fits plan)
+  if_it_fits l true plan h = by_tag l plan (h refl)
+  if_it_fits _ false _ _ = tt
+
+  in_front_is_none : (target : Target) (l : Layout) (size : ℕ)
+      → NoneIsTag0 l (with_tag_in_front target (variants_with l) size)
+  in_front_is_none target l size =
+      by_tag l (with_tag_in_front target (variants_with l) size)
+        (ap (λ (n : ℕ). some n) (zero-mod (256 ^ size)))
+
+  first_holds : (a b : Bool) → (a && b) ≡ true → a ≡ true
+  first_holds true _ _ = refl
+  first_holds false _ e = e
+
+  -- The tag of `None`, if `Some` has number 1 and its niche has `count` numbers from `start` on.
+  tag_of_none : (lowest above host start count most : ℕ) (at_end : Bool)
+      → lowest ≡ 0 → host ≡ 1
+      → leb (above + 1 - lowest) count ≡ true
+      → ((start ≡ 0) × (count ≡ 1)) ⊎ (count ≡ 0)
+      → only_if (in_range (range lowest (above + 1 - lowest)) 0 && not (eqb 0 host))
+          ((start + cond at_end (count - (above + 1 - lowest)) 0 + 0 - lowest) % most)
+        ≡ some 0
+  tag_of_none lowest above host start count most at_end low is_some fits leaves =
+      let test : (in_range (range lowest (above + 1 - lowest)) 0 && not (eqb 0 host)) ≡ true =
+        grind_qf only (low, is_some) in
+      let number : start + cond at_end (count - (above + 1 - lowest)) 0 + 0 - lowest ≡ 0 =
+        elim at_end as (λ b. start + cond b (count - (above + 1 - lowest)) 0 + 0 - lowest ≡ 0) [
+          | true ↦ grind_qf only (low, fits, leaves)
+          | false ↦ grind_qf only (low, fits, leaves)
+        ] in
+      (λ i. only_if (test i) (number i % most)) ∙ ap (λ (n : ℕ). some n) (zero-mod most)
+
+  in_niche_is_none : (target : Target) (l : Layout) → LeavesZero l.niche
+      → IfAny (NoneIsTag0 l) (with_tag_in_niche target (variants_with l))
+  in_niche_is_none target l leaves =
+      let cases = variants_with l in
+      let size = λ (case : Case). case.size in
+      let one = case_of default_repr 1 [ extent_of l ] in
+      if_bound (NoneIsTag0 l) (last_best size cases) _ λ host found.
+        let larger : ltb one.size 0 ≡ false = grind_qf in
+        let is_one : one ≡ host =
+          some-injective one host
+            (ap (λ b. some (cond b (case_of default_repr 0 []) one)) (sym larger) ∙ found) in
+        let gap = host.niche in
+        let guests = λ (index : ℕ).
+          map (λ (case : Case). case.index) (without (λ (case : Case). eqb case.index index) (present cases)) in
+        let index_is : host.index ≡ 1 = ap (λ (case : Case). case.index) (sym is_one) in
+        let lowest_is : smallest (λ n. n) 2 (guests host.index) ≡ 0 =
+          ap (λ index. smallest (λ n. n) 2 (guests index)) index_is ∙ omega in
+        let free : ((gap.numbers.start ≡ 0) × (gap.numbers.size ≡ 1)) ⊎ (gap.numbers.size ≡ 0) =
+          elim (subst (λ (case : Case). LeavesZero case.niche) is_one (best_leaves one.size _ l.niche leaves)) [
+            | inl only ↦ inl (ap (λ (r : Range). r.start) only, ap (λ (r : Range). r.size) only)
+            | inr empty ↦ inr empty
+          ] in
+        let is_host = λ (case : Case). eqb case.index host.index in
+        let lowest = smallest (λ n. n) 2 (guests host.index) in
+        let above = largest (λ n. n) (guests host.index) in
+        let wanted = above + 1 - lowest in
+        let left = gap.numbers.size - wanted in
+        let at_end = takes_the_end gap wanted in
+        let whole = round_up host.size (cases_align target cases) in
+        let start = λ (case : Case).
+          cond (is_host case || leb case.size gap.bytes.start) 0 (round_up (end_of gap.bytes) case.align) in
+        let fit = all (λ (case : Case). leb (start case + case.size) whole) cases in
+        let number = λ (case : Case).
+          (gap.numbers.start + cond at_end left 0 + case.index - lowest) % 256 ^ gap.bytes.size in
+        if_it_fits l (leb wanted gap.numbers.size && fit)
+          (record {
+            size = whole;
+            align = cases_align target cases;
+            start = start;
+            tag = gap.bytes;
+            tag_of = λ case. only_if (in_range (range lowest wanted) case.index && not (is_host case)) (number case);
+            untagged = some host.index;
+            niche = niche gap.bytes (range (gap.numbers.start + cond at_end 0 wanted) left);
+          })
+          λ passes.
+            tag_of_none lowest above host.index gap.numbers.start gap.numbers.size (256 ^ gap.bytes.size) at_end
+              lowest_is index_is (first_holds (leb wanted gap.numbers.size) fit passes) free
+
+  none_is_read : (target : Target) (l : Layout) → LeavesZero l.niche
+      → NoneIsTag0 l (best_plan target (variants_with l))
+  none_is_read target l leaves =
+      let cases = variants_with l in
+      let plain = with_tag_in_front target cases (tag_size target cases) in
+      let better = λ (other : Plan).
+        ltb other.size plain.size
+        || eqb other.size plain.size && ltb plain.niche.numbers.size other.niche.numbers.size in
+      let chosen = λ (o : Option Plan). elim o as (λ _. Plan) [
+        | some other ↦ cond (better other) other plain
+        | none ↦ plain
+      ] in
+      let front = in_front_is_none target l (tag_size target cases) in
+      either_way (NoneIsTag0 l) (leb (length (present cases)) 1) (with_no_tag target cases)
+        (chosen (with_tag_in_niche target cases)) (λ _. refl)
+        λ _.
+          (elim (with_tag_in_niche target cases)
+              as (λ o. IfAny (NoneIsTag0 l) o → NoneIsTag0 l (chosen o)) [
+                | some other ↦ λ h. either_way (NoneIsTag0 l) (better other) other plain (λ _. h) λ _. front
+                | none ↦ λ _. front
+              ])
+            (in_niche_is_none target l leaves)
+
+  -- ---- Structs and enums
+
+  -- So zeros are read as its `None`, if T leaves 0 free.
+  option_reads_zeros : {c t : Concrete} → IsPlain c [ [], [ t ] ] → (HasLayout t → LeavesZero (layout_for t).niche)
+      → HasLayout c → ReadsZeros c (aggregate c 0 no_values)
+  option_reads_zeros {c} {t} it leaves h =
+      let D = S.declarations in
+      let l = layout_for t in
+      let inner = field_has_layout h (the_variant it.fields 1 refl) 0 refl in
+      let shape = arranged default_repr [ [], [ l ] ] in
+      let reads : read_variant shape D.target zeros ≡ some 0 =
+        (λ i. bind (any_size D.target.endianness shape.tag.size i)
+          λ n. index_of_tag n 0 shape.tags shape.untagged)
+        ∙ none_is_read D.target l (leaves inner) in
+      ap (λ (l : Layout). l.decode zeros) (sym (structure_of h it.fields).is)
+      ∙ ap (λ s. decode_aggregate D.target c s zeros) (sym (it.in_order h))
+      ∙ λ i. bind (reads i) λ k. bind (get_elem? shape.variants k) λ fields.
+          bind (decode_fields fields zeros) λ vs. some (aggregate c k vs)
+
+  -- The promise about T gives the promise for `Option<T>`. Owning a `None` costs nothing.
+  options_of_zeros : {subject : Subject} (e : Entry subject) (T : SourceType)
+      {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition}
+      → let W = core.option-Option-source S.declarations T in
+        let K = known_by e.basics e.budget.callees subject.uses e.uses_hold in
+        instance_of id arguments ≡ concrete_of W.name
+      → K.types id ≡ some d
+      → variants_of (known_part K) (instance_of id arguments) ≡ some [ [], [ concrete_of T.name ] ]
+      → d.repr ≡ default_repr
+      → find_use (key_of_use core.option-Option-ownership) subject.uses ≡ some core.option-Option-ownership
+      → mean (zero_is_none T.name) ⊢ mean (zeros_mean W.name W.decode (variant 0 []) none)
+  options_of_zeros {subject} e T is known variants repr used =
+      let W = core.option-Option-source S.declarations T in
+      let K = known_by e.basics e.budget.callees subject.uses e.uses_hold in
+      let owns = use_among e.basics e.budget.callees subject.uses e.uses_hold _ used in
+      let it : IsPlain (concrete_of W.name) [ [], [ concrete_of T.name ] ] =
+        subst (λ c. IsPlain c [ [], [ concrete_of T.name ] ]) is (is_plain K known variants repr) in
+      for_each λ leaves.
+        add_emp ⨾ mono (give λ _. refl)
+          (for_all λ z. free z.0 (
+            choosing _ (_, option_reads_zeros it leaves z.1)
+              (from_fields (core.option-Option-type no_layout) owns (arguments_of W.name) 0 [] [] refl (λ _. tt))))
+
+  -- ---- `NonZero<T>`
+
+  -- What is true of no niche, and of the best niche among a struct's fields, is true of the struct's.
+  struct_niche : {c : Concrete} {types : List Concrete} (Is : Niche → Type 0) → Is no_niche → IsPlain c [ types ]
+      → (HasLayout c → Is (case_of default_repr 0 (map extent_of (map layout_for types))).niche)
+      → HasLayout c → Is (layout_for c).niche
+  struct_niche {c} {types} Is of_none it best h =
+      let D = S.declarations in
+      let case = case_of default_repr 0 (map extent_of (map layout_for types)) in
+      let plain : Is (with_no_tag D.target [ case ]).niche =
+        either_way
+          (λ (cases : List Case).
+            Is (elim (get_elem? cases 0) [ some case ↦ case.niche | none ↦ no_niche ]))
+          (has_no_values case && all takes_no_room case.extents) [] [ case ] (λ _. of_none) λ _. best h in
+      let shaped : Is (shape_for c).niche =
+        subst (λ (s : Shape). Is s.niche) (it.in_order h)
+          (subst (λ (plan : Plan). Is plan.niche) (one_case D.target case) plain) in
+      subst (λ (l : Layout). Is l.niche) (structure_of h it.fields).is
+        (either_way Is (hides_niche c) no_niche (shape_for c).niche (λ _. of_none) λ _. shaped)
+
+  -- So a struct with a single field leaves 0 free if the field does.
+  around_leaves : {c t : Concrete} → IsPlain c [ [ t ] ] → (HasLayout t → LeavesZero (layout_for t).niche)
+      → HasLayout c → LeavesZero (layout_for c).niche
+  around_leaves it leaves = struct_niche LeavesZero (inr refl) it λ h.
+      best_leaves _ _ _ (leaves (field_has_layout h (the_variant it.fields 0 refl) 0 refl))
+
+  -- An integer with no range of its own has no niche.
+  integer_has_none : (ty : IntTy) → HasLayout (int_type ty) → (layout_for (int_type ty)).niche.numbers.size ≡ 0
+  integer_has_none ty _ =
+      ap (λ (l : Layout). l.niche.numbers.size) (layout_is (int_type ty) (int_layout S.declarations.target ty) refl)
+
+  -- `#[never_zero]` allows an integer to be from 1 to this.
+  abbrev last_number : ℕ
+  last_number = 18446744073709551615
+
+  only_0_is_out : (count : ℕ) → 1 ≤ count → count ≤ last_number + 1
+      → (min (last_number + 1) count % count ≡ 0) × (count - (min (last_number + 1) count - 1) ≡ 1)
+  only_0_is_out count some_room fits =
+      let all_allowed : min (last_number + 1) count ≡ count = omega in
+      (ap (λ n. n % count) all_allowed ∙ mod_self count, omega)
+
+  never_zero_leaves : {id : ℕ} {arguments : GenericArgs} {d : TypeDefinition} (K : Known) (ty : IntTy)
+      → K.types id ≡ some d
+      → variants_of (known_part K) (instance_of id arguments) ≡ some [ [ int_type ty ] ]
+      → d.repr ≡ only_valid (record { type = ty; first = 1; last = last_number })
+      → 256 ^ (width ty / 8) ≤ last_number + 1
+      → HasLayout (instance_of id arguments) → LeavesZero (layout_for (instance_of id arguments)).niche
+  never_zero_leaves {id} {arguments} {d} K ty found are_variants repr fits h =
+      let D = S.declarations in
+      let c = instance_of id arguments in
+      let valid : ValidRange = record { type = ty; first = 1; last = last_number } in
+      let is_defined = K.has_types id d found in
+      let it : IsRestricted c valid = record {
+        variants_are = known_variants K c _ are_variants;
+        repr_is =
+            ap {B = Option Repr} (λ o. bind o λ (d : TypeDefinition). some d.repr) is_defined
+            ∙ ap (λ (r : Repr). some r) repr;
+      } in
+      let depth = D.limits.max_type_depth in
+      let out = only_0_is_out (256 ^ (width ty / 8)) grind_qf fits in
+      let Leaves = λ (l : Layout). LeavesZero l.niche in
+      if_found Leaves (layout_found h) (
+        if_instance Leaves depth (gives_within depth) id arguments λ definition shape defined has_shape _.
+          let same_repr : definition.repr ≡ only_valid valid =
+            ap (λ (d : TypeDefinition). d.repr) (some-injective definition d (sym defined ∙ is_defined)) ∙ repr in
+          let same_shape : shape ≡ own_shape valid =
+            some-injective shape (own_shape valid) (sym has_shape ∙ restricted_shape it h) in
+          either_way LeavesZero definition.hides_niche no_niche _ (λ _. inr refl) λ _.
+            subst
+              (λ (z : Repr × Shape).
+                LeavesZero (restricted D.target z.0.valid (aggregate_layout D.target c z.1)).niche)
+              (λ i. (sym same_repr i, sym same_shape i))
+              (inl λ i. range (out.0 i) (out.1 i)))
+
+  -- A `NonZero` is a struct around a second one, which holds the integer. The equations are `refl`.
+  zero_is_none_if_ranged : {subject : Subject} (e : Entry subject) (T : SourceType) (ty : IntTy)
+      {id inner : ℕ} {a b : GenericArgs} {d i : TypeDefinition}
+      → let K = known_by e.basics e.budget.callees subject.uses e.uses_hold in
+        instance_of id a ≡ concrete_of T.name
+      → (K.types id ≡ some d) × (K.types inner ≡ some i)
+      → variants_of (known_part K) (instance_of id a) ≡ some [ [ instance_of inner b ] ]
+      → variants_of (known_part K) (instance_of inner b) ≡ some [ [ int_type ty ] ]
+      → (d.repr ≡ default_repr) × (i.repr ≡ only_valid (record { type = ty; first = 1; last = last_number }))
+      → 256 ^ (width ty / 8) ≤ last_number + 1
+      → emp ⊢ mean (zero_is_none T.name)
+  zero_is_none_if_ranged {subject} e T ty is known outer_has inner_has reprs fits =
+      let K = known_by e.basics e.budget.callees subject.uses e.uses_hold in
+      give (subst (λ c. HasLayout c → LeavesZero (layout_for c).niche) is
+        (around_leaves (is_plain K known.0 outer_has reprs.0)
+          (never_zero_leaves K ty known.1 inner_has reprs.1 fits)))
+
+  -- The same for 128 bits, where the second struct allows any integer.
+  zero_is_none_if_wide : {subject : Subject} (e : Entry subject) (T : SourceType) (ty : IntTy)
+      {id inner : ℕ} {a b : GenericArgs} {d i : TypeDefinition}
+      → let K = known_by e.basics e.budget.callees subject.uses e.uses_hold in
+        instance_of id a ≡ concrete_of T.name
+      → (K.types id ≡ some d) × (K.types inner ≡ some i)
+      → variants_of (known_part K) (instance_of id a) ≡ some [ [ instance_of inner b ] ]
+      → variants_of (known_part K) (instance_of inner b) ≡ some [ [ int_type ty ] ]
+      → (d.repr ≡ default_repr) × (i.repr ≡ default_repr)
+      → emp ⊢ mean (zero_is_none T.name)
+  zero_is_none_if_wide {subject} e T ty is known outer_has inner_has reprs =
+      let K = known_by e.basics e.budget.callees subject.uses e.uses_hold in
+      give (subst (λ c. HasLayout c → LeavesZero (layout_for c).niche) is
+        (around_leaves (is_plain K known.0 outer_has reprs.0)
+          (around_leaves (is_plain K known.1 inner_has reprs.1) (λ h. inr (integer_has_none ty h)))))
+
+  -- A `usize` or `isize` has 4 or 8 bytes.
+  word_fits : (target : Target) → 256 ^ (width (unsigned_word target) / 8) ≤ last_number + 1
+  word_fits target =
+      let Fits = λ (size : PointerSize).
+        256 ^ (width (unsigned_word (record target { pointer_size = size })) / 8) ≤ last_number + 1 in
+      elim target.pointer_size as Fits [ bits32 ↦ omega | bits64 ↦ omega ]
+
+  signed_word_fits : (target : Target) → 256 ^ (width (signed_word target) / 8) ≤ last_number + 1
+  signed_word_fits target =
+      let Fits = λ (size : PointerSize).
+        256 ^ (width (signed_word (record target { pointer_size = size })) / 8) ≤ last_number + 1 in
+      elim target.pointer_size as Fits [ bits32 ↦ omega | bits64 ↦ omega ]
+
+  -- ---- Pointers that are never null
+
+  non_null_is : layout_for non_null_type ≡ pointer_layout S.declarations.target 1
+  non_null_is = layout_is non_null_type (pointer_layout S.declarations.target 1) refl
+
+  non_null_leaves : HasLayout non_null_type → LeavesZero (layout_for non_null_type).niche
+  non_null_leaves _ = inl (ap (λ (l : Layout). l.niche.numbers) non_null_is)
+
+  abbrev HasNone : Niche → Type 0
+  HasNone gap = gap.numbers.size ≡ 0
+
+  -- The niche of a struct with such a pointer first is the pointer's, if its second field has none.
+  pointer_first : {c t : Concrete} → IsPlain c [ [ non_null_type, t ] ] → (HasLayout t → HasNone (layout_for t).niche)
+      → HasLayout c → LeavesZero (layout_for c).niche
+  pointer_first {t = t} it empty =
+      let l = layout_for t in
+      let best = λ (pointer : Layout) (count : ℕ).
+        let gap = niche l.niche.bytes (range l.niche.numbers.start count) in
+        (case_of default_repr 0 [ extent_of pointer, record (extent_of l) { niche = gap } ]).niche in
+      struct_niche LeavesZero (inr refl) it λ h.
+        let is_0 = empty (field_has_layout h (the_variant it.fields 0 refl) 1 refl) in
+        subst (λ (z : Layout × ℕ). LeavesZero (best z.0 z.1)) (λ i. (sym non_null_is i, sym is_0 i))
+          (inl (either_way (λ (g : Niche). g.numbers ≡ range 0 1) _ _ _ (λ _. refl) λ _. refl))
+
+  -- `&[T]`: any length is valid.
+  slice_leaves : {c : Concrete}
+      → IsPlain c [ [ non_null_type, int_type (unsigned_word S.declarations.target) ] ]
+      → HasLayout c → LeavesZero (layout_for c).niche
+  slice_leaves it = pointer_first it (integer_has_none (unsigned_word S.declarations.target))
+
+  -- `extern "C" fn(A) -> R` is a struct of an address and a `PhantomData`. The equations are `refl`.
+  extern_is_none : {subject : Subject} (e : Entry subject) {id marker : ℕ} {a b : GenericArgs} {d m : TypeDefinition}
+      → let K = known_by e.basics e.budget.callees subject.uses e.uses_hold in
+        let c = instance_of id a in
+        (K.types id ≡ some d) × (K.types marker ≡ some m)
+      → variants_of (known_part K) c ≡ some [ [ non_null_type, instance_of marker b ] ]
+      → variants_of (known_part K) (instance_of marker b) ≡ some [ [] ]
+      → (d.repr ≡ default_repr) × (m.repr ≡ default_repr)
+      → emp ⊢ mean (ftruth (HasLayout c → LeavesZero (layout_for c).niche))
+  extern_is_none {subject} e known has marker_has reprs =
+      let K = known_by e.basics e.budget.callees subject.uses e.uses_hold in
+      give (pointer_first (is_plain K known.0 has reprs.0)
+        (struct_niche HasNone refl (is_plain K known.1 marker_has reprs.1) λ _. refl))
 
   -- ---- Calling `zeros_are_valid`
 
@@ -1423,4 +1788,613 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
       record {
         same_locals = refl;
         steps = entailed (making_promise (λ _. (refl, tt)) zeros_are_any);
+      }
+
+  -- ---- `Option<T>`
+
+  pub zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-zero_is_none* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-subject)
+      → needs.zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-zero_is_none*-goal e
+  zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-zero_is_none* _ _ _ _ _ _ _ =
+      taking_promise λ _ _ _. (tt, tt)
+
+  pub zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-subject)
+      → needs.zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-returns*-goal e
+  zeroable_in_option-impl-ZeroBytes-for-Option-T-zeros_are_valid-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (options_of_zeros e e.generics.T refl refl refl refl refl));
+  }
+
+  -- ---- The `NonZero` types
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroU8-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroU8-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroU8-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-NonZeroU8-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zero_is_none_if_ranged e non_zero_u8 IntTy.u8 refl (refl, refl) refl refl (refl, refl) omega));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroU16-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroU16-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroU16-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-NonZeroU16-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zero_is_none_if_ranged e non_zero_u16 IntTy.u16 refl (refl, refl) refl refl (refl, refl) omega));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroU32-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroU32-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroU32-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-NonZeroU32-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zero_is_none_if_ranged e non_zero_u32 IntTy.u32 refl (refl, refl) refl refl (refl, refl) omega));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroU64-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroU64-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroU64-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-NonZeroU64-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zero_is_none_if_ranged e non_zero_u64 IntTy.u64 refl (refl, refl) refl refl (refl, refl) omega));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroU128-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroU128-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroU128-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-NonZeroU128-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zero_is_none_if_wide e non_zero_u128 IntTy.u128 refl (refl, refl) refl refl (refl, refl)));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroUsize-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroUsize-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroUsize-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-NonZeroUsize-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zero_is_none_if_ranged e non_zero_usize (unsigned_word S.declarations.target)
+          refl (refl, refl) refl refl (refl, refl) (word_fits S.declarations.target)));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroI8-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroI8-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroI8-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-NonZeroI8-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zero_is_none_if_ranged e non_zero_i8 IntTy.i8 refl (refl, refl) refl refl (refl, refl) omega));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroI16-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroI16-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroI16-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-NonZeroI16-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zero_is_none_if_ranged e non_zero_i16 IntTy.i16 refl (refl, refl) refl refl (refl, refl) omega));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroI32-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroI32-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroI32-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-NonZeroI32-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zero_is_none_if_ranged e non_zero_i32 IntTy.i32 refl (refl, refl) refl refl (refl, refl) omega));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroI64-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroI64-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroI64-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-NonZeroI64-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zero_is_none_if_ranged e non_zero_i64 IntTy.i64 refl (refl, refl) refl refl (refl, refl) omega));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroI128-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroI128-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroI128-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-NonZeroI128-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zero_is_none_if_wide e non_zero_i128 IntTy.i128 refl (refl, refl) refl refl (refl, refl)));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-NonZeroIsize-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroIsize-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-NonZeroIsize-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-NonZeroIsize-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        zero_is_none_if_ranged e non_zero_isize (signed_word S.declarations.target)
+          refl (refl, refl) refl refl (refl, refl) (signed_word_fits S.declarations.target)));
+  }
+
+  -- ---- `NonNull<T>`, references, slices and `&str`
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-NonNull-T-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-NonNull-T-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-NonNull-T-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-NonNull-T-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-a-T-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-a-T-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-a-T-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-a-T-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-a-T-2-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-a-T-2-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-a-T-2-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-a-T-2-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        let K = known_by e.basics e.budget.callees
+          needs.zeroable_in_option-impl-ZeroIsNone-for-a-T-2-zero_is_none-subject.uses e.uses_hold in
+        give (slice_leaves (is_plain K refl refl refl))));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-2-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-2-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-2-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-2-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        let K = known_by e.basics e.budget.callees
+          needs.zeroable_in_option-impl-ZeroIsNone-for-a-mut-T-2-zero_is_none-subject.uses e.uses_hold in
+        give (slice_leaves (is_plain K refl refl refl))));
+  }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-a-str-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-a-str-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-a-str-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-a-str-zero_is_none-returns* e _ _ = record {
+    same_locals = refl;
+    steps = entailed (making_promise (λ _. (refl, tt)) (
+        let K = known_by e.basics e.budget.callees
+          needs.zeroable_in_option-impl-ZeroIsNone-for-a-str-zero_is_none-subject.uses e.uses_hold in
+        give (around_leaves (is_plain K refl refl refl) (slice_leaves (is_plain K refl refl refl)))));
+  }
+
+  -- ---- Function pointers
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-A-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-returns* _ _ _ =
+      record { same_locals = refl; steps = entailed (making_promise (λ _. (refl, tt)) (give non_null_leaves)); }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
+      }
+
+  pub zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-returns* :
+      (e : Entry needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-subject)
+      → needs.zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-returns*-goal e
+  zeroable_in_option-impl-ZeroIsNone-for-unsafe-extern-C-fn-A-B-C-D-E-F-G-H-I-J-K-L-M-R-zero_is_none-returns* e _ _ =
+      record {
+        same_locals = refl;
+        steps = entailed (making_promise (λ _. (refl, tt)) (extern_is_none e (refl, refl) refl refl (refl, refl)));
       }
